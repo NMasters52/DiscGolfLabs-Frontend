@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Link } from "react-router";
+import { AppPageFrame } from "~/components/app/AppPageFrame";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -32,12 +33,10 @@ interface CoursesViewProps {
 
 function CoursesFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col bg-muted/30 p-4 md:p-6">
-      <div className="mx-auto w-full max-w-5xl">
-        <h1 className="sr-only">Courses</h1>
-        {children}
-      </div>
-    </div>
+    <AppPageFrame>
+      <h1 className="sr-only">Courses</h1>
+      {children}
+    </AppPageFrame>
   );
 }
 

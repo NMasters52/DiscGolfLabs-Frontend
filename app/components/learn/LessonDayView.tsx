@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { AppPageFrame } from "~/components/app/AppPageFrame";
 import { Button } from "~/components/ui/button";
 import {
   Card,
@@ -25,13 +26,9 @@ interface LessonDayViewProps {
   progressSlot: ReactNode;
 }
 
-/** Mirrors CourseHomeFrame: the muted canvas with a centered reading column. */
+/** Mirrors CourseHomeFrame: centered reading column inheriting SidebarInset background. */
 function LessonFrame({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-1 flex-col bg-muted/30 p-4 md:p-6">
-      <div className="mx-auto w-full max-w-5xl space-y-6">{children}</div>
-    </div>
-  );
+  return <AppPageFrame contentClassName="space-y-6">{children}</AppPageFrame>;
 }
 
 export function LessonDayView({

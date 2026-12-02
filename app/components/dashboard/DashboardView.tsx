@@ -1,3 +1,4 @@
+import { AppPageFrame } from "~/components/app/AppPageFrame";
 import { MakeRateCard, type StatsPeriodSelection } from "./MakeRateCard";
 import {
   CalendarDays,
@@ -118,12 +119,10 @@ function DashboardLoadError({
 
 function DashboardFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col bg-muted/30 p-4 md:p-6">
-      <div className="mx-auto w-full max-w-5xl">
-        <h1 className="sr-only">Dashboard</h1>
-        {children}
-      </div>
-    </div>
+    <AppPageFrame>
+      <h1 className="sr-only">Dashboard</h1>
+      {children}
+    </AppPageFrame>
   );
 }
 
