@@ -51,6 +51,7 @@ export default function LearnDay() {
     description: lesson.description,
     currentDay: enrollment.currentDay,
     courseSlug: slug,
+    videoUrl: lesson.videoUrl,
   });
 
   return (

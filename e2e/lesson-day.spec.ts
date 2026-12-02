@@ -20,6 +20,7 @@ import { openWithTheme, settle } from "./helpers";
 
 const DAY_1_PATH = "/app/courses/putting-course/learn/day/1";
 const DAY_2_PATH = "/app/courses/putting-course/learn/day/2";
+const DAY_5_PATH = "/app/courses/putting-course/learn/day/5";
 
 /** All learn routes authorize enrollment, so paid is the project here. */
 test.beforeEach(async ({}, testInfo) => {
@@ -81,20 +82,74 @@ function mockSessions(page: Page) {
 }
 
 test.describe("lesson day composition", () => {
-  test("day 1 renders header, day chips, practice game, and progress summary", async ({
+  test("day 1 renders cardless header, ordered 7-section flow, video, transcript, progress, practice, and completion", async ({
     page,
   }) => {
     await pinEnrollment(page, () => 1);
     await mockSessions(page);
     await openWithTheme(page, DAY_1_PATH, "light");
 
-    // Contract: h1 "Day 1: …", lesson copy, and the three-card layout.
+    // Contract: cardless h1 "Day 1: …" with no enclosing shadcn Card.
     const header = page.locator('[data-state="lesson-header"]');
     await expect(header).toBeVisible();
     await expect(
       page.getByRole("heading", { name: /^Day 1:/ }),
     ).toBeVisible();
-    await expect(header.locator('[data-slot="card-description"]')).not.toBeEmpty();
+    const headerCardStatus = await header.evaluate((el) => ({
+      hasCardSlot: el.getAttribute("data-slot") === "card",
+      hasCardAncestor: Boolean(el.closest('[data-slot="card"]')),
+      hasCardDescendant: Boolean(el.querySelector('[data-slot="card"]')),
+    }));
+    expect(headerCardStatus).toEqual({
+      hasCardSlot: false,
+      hasCardAncestor: false,
+      hasCardDescendant: false,
+    });
+    await expect(page.locator('[aria-label="Lesson workflow"]')).toHaveCount(0);
+
+    // Exact 1 -> 7 vertical section order.
+    const orderedStates = [
+      "lesson-header",
+      "lesson-video",
+      "lesson-description",
+      "lesson-transcript",
+      "lesson-progress",
+      "lesson-practice",
+      "lesson-completion",
+    ] as const;
+    const tops: number[] = [];
+    for (const state of orderedStates) {
+      const section = page.locator(`[data-state="${state}"]`);
+      await expect(section).toBeVisible();
+      const box = await section.boundingBox();
+      expect(box).not.toBeNull();
+      tops.push(box!.y);
+    }
+    for (let i = 1; i < tops.length; i++) {
+      expect(tops[i]).toBeGreaterThan(tops[i - 1]);
+    }
+
+    // Video & description: summary copy + duration (06:45).
+    const description = page.locator('[data-state="lesson-description"]');
+    await expect(description).not.toBeEmpty();
+    await expect(description).toContainText("06:45");
+
+    // Transcript: expandable accordion with clickable timestamp seek.
+    const transcript = page.locator('[data-state="lesson-transcript"]');
+    const transcriptTrigger = transcript.locator('[data-slot="accordion-trigger"]');
+    await expect(transcriptTrigger).toHaveAttribute("aria-expanded", "false");
+    await transcriptTrigger.click();
+    await expect(transcriptTrigger).toHaveAttribute("aria-expanded", "true");
+    const timestampBtn = transcript.getByRole("button", { name: "01:58" });
+    await expect(timestampBtn).toBeVisible();
+    await timestampBtn.click();
+    await expect(page.locator('[data-state="lesson-video"]')).toHaveAttribute(
+      "data-current-time",
+      "118",
+    );
+    await expect(
+      transcript.locator('[data-active="true"]').getByRole("button", { name: "01:58" }),
+    ).toBeVisible();
 
     // Sidebar day navigation: day 1 is the current step; the rest are locked.
     const navDays = page.locator('[data-state="nav-days"]');
@@ -110,7 +165,7 @@ test.describe("lesson day composition", () => {
       page.getByRole("button", { name: "Complete Day", exact: true }),
     ).toBeEnabled();
 
-    // Practice card: the ladder game with its make/miss controls.
+    // Practice section: the ladder game with its make/miss controls.
     await expect(
       page.getByRole("heading", { name: "Putting ladder" }),
     ).toBeVisible();
@@ -120,10 +175,13 @@ test.describe("lesson day composition", () => {
       page.getByText("Current Distance:", { exact: true }),
     ).toBeVisible();
 
-    // Progress card: latest-session snapshot linking to the sessions page.
+    // Progress report: completed days, current day, latest session, sessions link.
+    const progressSection = page.locator('[data-state="lesson-progress"]');
     await expect(
       page.getByRole("heading", { name: "Your Putting Progress" }),
     ).toBeVisible();
+    await expect(progressSection).toContainText(/0\s*(\/|of)\s*5/);
+    await expect(progressSection).toContainText("Day 1");
     await expect(page.getByText("Latest session")).toBeVisible();
     await expect(page.getByText(/Overall:.*30\/30/)).toBeVisible();
     await expect(
@@ -132,6 +190,23 @@ test.describe("lesson day composition", () => {
 
     // The full session history (and its counter) moved off this page.
     await expect(page.getByText(/Total Sessions/)).toHaveCount(0);
+  });
+
+  test("final completed day renders Finish Course CTA and navigates back to course home", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 6);
+    await mockSessions(page);
+    await openWithTheme(page, DAY_5_PATH, "light");
+
+    await expect(
+      page.getByRole("heading", { name: /^Day 5:/ }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Completed ✓" })).toBeDisabled();
+    const finishLink = page.getByRole("link", { name: "Finish Course", exact: true });
+    await expect(finishLink).toHaveAttribute("href", "/app/courses/putting-course");
+    await finishLink.click();
+    await expect(page).toHaveURL(/\/app\/courses\/putting-course$/);
   });
 });
 

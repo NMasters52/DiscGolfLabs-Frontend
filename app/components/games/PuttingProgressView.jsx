@@ -39,9 +39,18 @@ export function PuttingProgressView({ gameSlug, courseId }) {
 
   if (!sessions?.length) {
     return (
-      <p className="text-sm text-muted-foreground" data-state="empty">
-        No sessions yet. Play your first game!
-      </p>
+      <div className="flex flex-col gap-3" data-state="empty">
+        <p className="text-sm text-muted-foreground">
+          No sessions yet. Play your first game!
+        </p>
+        <Link
+          to={SESSIONS_HREF}
+          data-state="view-all-sessions"
+          className="inline-flex w-fit items-center gap-1 font-mono text-xs font-medium uppercase tracking-[0.14em] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          View all sessions <span aria-hidden="true">→</span>
+        </Link>
+      </div>
     );
   }
 
@@ -54,18 +63,18 @@ export function PuttingProgressView({ gameSlug, courseId }) {
   );
 
   return (
-    <div className="space-y-4" data-state="latest-session">
+    <div className="flex flex-col gap-4" data-state="latest-session">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className="text-sm font-semibold text-foreground">
           Latest session
           {latest.dayNumber ? ` • Day ${latest.dayNumber}` : null}
         </h3>
-        <p className="shrink-0 text-xs text-muted-foreground">
+        <p className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
           {new Date(latest.createdAt).toLocaleDateString()}
         </p>
       </div>
 
-      <div className="space-y-1.5 text-sm">
+      <div className="flex flex-col gap-1.5 text-sm">
         <p className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
             Overall:
@@ -88,7 +97,7 @@ export function PuttingProgressView({ gameSlug, courseId }) {
       <Link
         to={SESSIONS_HREF}
         data-state="view-all-sessions"
-        className="inline-flex items-center gap-1 font-mono text-xs font-medium uppercase tracking-[0.14em] text-primary hover:underline"
+        className="inline-flex w-fit items-center gap-1 font-mono text-xs font-medium uppercase tracking-[0.14em] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         View all sessions <span aria-hidden="true">→</span>
       </Link>

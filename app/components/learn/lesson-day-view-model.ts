@@ -12,6 +12,13 @@
  * finishing the course) from hitting the API's "Day cannot be completed"
  * error.
  */
+// @ts-expect-error Node's native type stripping requires the explicit extension.
+import { createCourseProgress } from "../courses/course-progress.ts";
+import {
+  getLessonMediaFixture,
+  type LessonMediaFixture,
+// @ts-expect-error Node's native type stripping requires the explicit extension.
+} from "./lesson-media-fixtures.ts";
 
 /** The canonical learn-day URL, shared by chips and the continue CTA. */
 export function learnDayHref(courseSlug: string, day: number): string {
@@ -38,6 +45,15 @@ export interface ContinueCtaModel {
   href: string;
 }
 
+export interface LessonCourseProgress {
+  completedDays: number;
+  totalDays: number;
+  percent: number;
+  /** 1-based active course day while in progress, or null when every day is completed. */
+  activeDay: number | null;
+  isCourseComplete: boolean;
+}
+
 export interface LessonDayViewModelInput {
   courseTitle: string;
   dayNumber: number;
@@ -50,6 +66,7 @@ export interface LessonDayViewModelInput {
    */
   currentDay: number;
   courseSlug: string;
+  videoUrl?: string | null;
 }
 
 export interface LessonDayViewModel {
@@ -59,6 +76,9 @@ export interface LessonDayViewModel {
   heading: string;
   /** Lesson description from course.days data — content must not change. */
   description: string;
+  dayNumber: number;
+  totalDays: number;
+  lessonTitle: string;
   dayState: LessonDayState;
   /** Only the current day can be completed — mirrors the API's exact-match guard. */
   canComplete: boolean;
@@ -67,12 +87,17 @@ export interface LessonDayViewModel {
    * course home when this was the final day.
    */
   continueCta: ContinueCtaModel | null;
+  progress: LessonCourseProgress;
+  media: LessonMediaFixture;
 }
 
 export function buildLessonDayViewModel(
   input: LessonDayViewModelInput,
 ): LessonDayViewModel {
   const dayState = getLessonDayState(input.dayNumber, input.currentDay);
+  const courseProgress = createCourseProgress(input.currentDay, input.totalDays);
+  const isCourseComplete = input.currentDay > courseProgress.totalDays;
+  const activeDay = isCourseComplete ? null : Math.max(1, input.currentDay);
 
   let continueCta: ContinueCtaModel | null = null;
   if (dayState === "completed") {
@@ -93,8 +118,23 @@ export function buildLessonDayViewModel(
     eyebrow: input.courseTitle || "Course",
     heading: `Day ${input.dayNumber}: ${input.title}`,
     description: input.description,
+    dayNumber: input.dayNumber,
+    totalDays: courseProgress.totalDays,
+    lessonTitle: input.title,
     dayState,
     canComplete: dayState === "current",
     continueCta,
+    progress: {
+      completedDays: courseProgress.completedDays,
+      totalDays: courseProgress.totalDays,
+      percent: courseProgress.percent,
+      activeDay,
+      isCourseComplete,
+    },
+    media: getLessonMediaFixture(
+      input.courseSlug,
+      input.dayNumber,
+      input.videoUrl,
+    ),
   };
 }
