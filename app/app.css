@@ -10,8 +10,7 @@
 /* ---------------------------------------------------------------------------
    Theme
    Maps CSS custom properties → Tailwind utility tokens.
-   All color values are consumed via hsl(), so raw variables store
-   "H S% L%" channel values (no hsl() wrapper in the variable itself).
+   Color tokens are stored as hex literals inside :root and .dark below.
 --------------------------------------------------------------------------- */
 @theme inline {
   /* Typography — Inter is loaded via Google Fonts in root.tsx; monospace
@@ -107,6 +106,15 @@
     --ring: #0e7490;
 
     --radius: 0.75rem;
+
+    --sidebar: #eef3f1;
+    --sidebar-foreground: #244047;
+    --sidebar-primary: #0e7490;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #dcefed;
+    --sidebar-accent-foreground: #0e5c70;
+    --sidebar-border: #d7e4e1;
+    --sidebar-ring: #0e7490;
   }
 
   /* --- Dark theme (Disc Golf Lab) ---------------------------------------- */
@@ -142,6 +150,15 @@
     --border: #2d4a6f;
     --input: #2d4a6f;
     --ring: #6deaf9;
+
+    --sidebar: #111720;
+    --sidebar-foreground: #f4f4f5;
+    --sidebar-primary: #6deaf9;
+    --sidebar-primary-foreground: #0a192f;
+    --sidebar-accent: #1d3440;
+    --sidebar-accent-foreground: #6deaf9;
+    --sidebar-border: #24374c;
+    --sidebar-ring: #6deaf9;
   }
 
   /* --- Global resets ------------------------------------------------------- */
@@ -158,28 +175,6 @@
   body {
     @apply bg-background text-foreground;
   }
-}
-
-:root {
-  --sidebar: #eef3f1;
-  --sidebar-foreground: #244047;
-  --sidebar-primary: #0e7490;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #dcefed;
-  --sidebar-accent-foreground: #0e5c70;
-  --sidebar-border: #d7e4e1;
-  --sidebar-ring: #0e7490;
-}
-
-.dark {
-  --sidebar: #111720;
-  --sidebar-foreground: hsl(240 4.8% 95.9%);
-  --sidebar-primary: #6deaf9;
-  --sidebar-primary-foreground: #0a192f;
-  --sidebar-accent: #1d3440;
-  --sidebar-accent-foreground: #6deaf9;
-  --sidebar-border: #24374c;
-  --sidebar-ring: #6deaf9;
 }
 
 /* ---------------------------------------------------------------------------
