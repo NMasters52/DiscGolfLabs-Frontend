@@ -89,9 +89,20 @@ test.describe("lesson day composition", () => {
     await mockSessions(page);
     await openWithTheme(page, DAY_1_PATH, "light");
 
-    // Contract: cardless h1 "Day 1: …" with no enclosing shadcn Card.
+    // Contract: cardless h1 "Day 1: …" with no enclosing shadcn Card, no
+    // decorative bottom dash, highlighted "In Progress" pill, and generous
+    // spacing above the video.
     const header = page.locator('[data-state="lesson-header"]');
     await expect(header).toBeVisible();
+    await expect(header.locator('div[aria-hidden="true"]')).toHaveCount(0);
+    const headerStatus = header.locator('[data-slot="lesson-status"]');
+    await expect(headerStatus).toBeVisible();
+    await expect(headerStatus).toHaveAttribute("data-status", "in-progress");
+    await expect(headerStatus).toHaveText("In Progress");
+    const inProgressBg = await headerStatus.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
+    expect(inProgressBg).not.toBe("rgba(0, 0, 0, 0)");
     await expect(
       page.getByRole("heading", { name: /^Day 1:/ }),
     ).toBeVisible();
@@ -107,14 +118,20 @@ test.describe("lesson day composition", () => {
     });
     await expect(page.locator('[aria-label="Lesson workflow"]')).toHaveCount(0);
 
+    const headerBox = await header.boundingBox();
+    const videoBox = await page.locator('[data-state="lesson-video"]').boundingBox();
+    expect(headerBox).not.toBeNull();
+    expect(videoBox).not.toBeNull();
+    expect(videoBox!.y - (headerBox!.y + headerBox!.height)).toBeGreaterThanOrEqual(56);
+
     // Exact 1 -> 7 vertical section order.
     const orderedStates = [
       "lesson-header",
       "lesson-video",
       "lesson-description",
       "lesson-transcript",
-      "lesson-progress",
       "lesson-practice",
+      "lesson-progress",
       "lesson-completion",
     ] as const;
     const tops: number[] = [];
@@ -129,10 +146,12 @@ test.describe("lesson day composition", () => {
       expect(tops[i]).toBeGreaterThan(tops[i - 1]);
     }
 
-    // Video & description: summary copy + duration (06:45).
+    // Video & description: summary copy without duplicate duration; duration stays in video frame.
     const description = page.locator('[data-state="lesson-description"]');
     await expect(description).not.toBeEmpty();
-    await expect(description).toContainText("06:45");
+    await expect(description).not.toContainText("06:45");
+    await expect(page.locator('[data-state="lesson-video"]')).toContainText("06:45");
+    await expect(page.getByText(/^Step [1-4] ·/)).toHaveCount(0);
 
     // Transcript: expandable accordion with clickable timestamp seek.
     const transcript = page.locator('[data-state="lesson-transcript"]');
@@ -175,15 +194,40 @@ test.describe("lesson day composition", () => {
       page.getByText("Current Distance:", { exact: true }),
     ).toBeVisible();
 
-    // Progress report: completed days, current day, latest session, sessions link.
+    // Progress report: completed days, current day + %, four-state indicators, Last Session strip + Next Focus, sessions link.
     const progressSection = page.locator('[data-state="lesson-progress"]');
     await expect(
-      page.getByRole("heading", { name: "Your Putting Progress" }),
+      page.getByRole("heading", { name: "Progress Report" }),
     ).toBeVisible();
     await expect(progressSection).toContainText(/0\s*(\/|of)\s*5/);
-    await expect(progressSection).toContainText("Day 1");
-    await expect(page.getByText("Latest session")).toBeVisible();
-    await expect(page.getByText(/Overall:.*30\/30/)).toBeVisible();
+    await expect(progressSection.getByText(/Current day: Day 1/)).toContainText("0%");
+    const indicators = progressSection.locator('[data-slot="day-indicators"] li');
+    await expect(indicators).toHaveCount(5);
+    await expect(indicators.nth(0)).toHaveAttribute("data-status", "in-progress");
+    await expect(indicators.nth(0)).toHaveAttribute("aria-label", "Day 1: In Progress, practice recorded");
+    await expect(indicators.nth(0)).toContainText("Day 1");
+    await expect(indicators.nth(1)).toHaveAttribute("data-status", "not-started");
+    await expect(indicators.nth(1)).toHaveAttribute("aria-label", "Day 2: Not Started");
+    await expect(indicators.nth(1)).toContainText("Day 2");
+    const legendItems = progressSection.locator('[data-slot="day-indicators-legend"] li');
+    await expect(legendItems).toHaveText([
+      "Completed with Practice",
+      "Lesson Completed",
+      "In Progress",
+      "Not Started",
+    ]);
+    const latestSession = progressSection.locator('[data-state="latest-session"]');
+    await expect(latestSession.getByText("Last Session")).toBeVisible();
+    await expect(latestSession.getByText("Day 1", { exact: true })).toBeVisible();
+    await expect(latestSession.getByText(/Overall:.*30\/30/)).toBeVisible();
+    for (const distance of ["10ft", "15ft", "20ft", "25ft", "30ft", "35ft"]) {
+      await expect(latestSession.getByText(distance, { exact: true })).toBeVisible();
+    }
+    const nextFocus = latestSession.locator('[data-slot="next-focus"]');
+    await expect(nextFocus).toContainText("Keep pushing 35ft");
+    await expect(nextFocus).toContainText("100%");
+    await expect(nextFocus).toContainText("5/5 last round");
+    await expect(page.locator('[data-slot="prototype-switcher"]')).toHaveCount(0);
     await expect(
       page.getByRole("link", { name: /View all sessions/i }),
     ).toHaveAttribute("href", "/app/sessions");
@@ -202,6 +246,14 @@ test.describe("lesson day composition", () => {
     await expect(
       page.getByRole("heading", { name: /^Day 5:/ }),
     ).toBeVisible();
+    const headerStatus = page.locator('[data-state="lesson-header"] [data-slot="lesson-status"]');
+    await expect(headerStatus).toBeVisible();
+    await expect(headerStatus).toHaveAttribute("data-status", "lesson-completed");
+    await expect(headerStatus).toHaveText("Lesson Completed");
+    const completedBg = await headerStatus.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
+    expect(completedBg).not.toBe("rgba(0, 0, 0, 0)");
     await expect(page.getByRole("button", { name: "Completed ✓" })).toBeDisabled();
     const finishLink = page.getByRole("link", { name: "Finish Course", exact: true });
     await expect(finishLink).toHaveAttribute("href", "/app/courses/putting-course");
@@ -270,6 +322,13 @@ test.describe("complete day", () => {
 
     await openWithTheme(page, DAY_1_PATH, "light");
 
+    const headerStatus = page.locator('[data-state="lesson-header"] [data-slot="lesson-status"]');
+    await expect(headerStatus).toHaveAttribute("data-status", "in-progress");
+    await expect(headerStatus).toHaveText("In Progress");
+    const initialStatusBg = await headerStatus.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
+
     const completeButton = page.getByRole("button", {
       name: "Complete Day",
       exact: true,
@@ -283,7 +342,19 @@ test.describe("complete day", () => {
     expect(completions[0]).toEqual({ day: 1, method: "PATCH" });
 
     // Done days grey out instead of staying clickable, and the forward CTA
-    // appears. No error alert renders.
+    // appears. No error alert renders. Day 1 had practice recorded so it
+    // upgrades from In Progress to Completed with Practice (gradient).
+    await expect(headerStatus).toHaveAttribute("data-status", "completed-with-practice");
+    await expect(headerStatus).toHaveText("Completed with Practice");
+    const completedStatusStyle = await headerStatus.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { bg: style.backgroundColor, bgImage: style.backgroundImage };
+    });
+    expect(completedStatusStyle.bgImage).toContain("linear-gradient");
+    expect(completedStatusStyle.bg).not.toBe(initialStatusBg);
+    const indicators = page.locator('[data-slot="day-indicators"] li');
+    await expect(indicators.nth(0)).toHaveAttribute("data-status", "completed-with-practice");
+    await expect(indicators.nth(1)).toHaveAttribute("data-status", "in-progress");
     await expect(
       page.getByRole("button", { name: "Completed ✓" }),
     ).toBeDisabled();
@@ -474,7 +545,7 @@ test.describe("compact viewports (intercepted fixture)", () => {
     await page.setViewportSize({ width, height: 700 });
     await page.goto(DAY_1_PATH);
     await expect(
-      page.getByRole("heading", { name: "Your Putting Progress" }),
+      page.getByRole("heading", { name: "Progress Report" }),
     ).toBeVisible();
   }
 
@@ -484,7 +555,7 @@ test.describe("compact viewports (intercepted fixture)", () => {
     }) => {
       await openWithFixture(page, width);
 
-      await expect(page.getByText("Latest session")).toBeVisible();
+      await expect(page.getByText("Last Session")).toBeVisible();
       await expect(page.getByText(/Overall:.*30\/30/)).toBeVisible();
       await expect(
         page.getByRole("link", { name: /View all sessions/i }),
@@ -495,4 +566,325 @@ test.describe("compact viewports (intercepted fixture)", () => {
       ).toBeLessThanOrEqual(width);
     });
   }
+});
+
+test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
+  async function completeLadderRound(
+    page: Page,
+    pattern: readonly ("make" | "miss")[] = ["make", "make", "make", "make", "make"],
+  ) {
+    // Putting Ladder only completes after clearing all 6 stations (10ft..35ft) with >= 3/5 makes.
+    const makeBtn = page.getByRole("button", { name: /Make/ });
+    const missBtn = page.getByRole("button", { name: /Miss/ });
+    for (let station = 0; station < 6; station++) {
+      for (const action of pattern) {
+        await (action === "make" ? makeBtn : missBtn).click();
+      }
+    }
+  }
+
+  function makeSession(
+    id: string,
+    dayNumber: number | null,
+    madeByDist: Record<number, number>,
+    createdAt: string,
+    extra: Record<string, unknown> = {},
+  ) {
+    let made = 0;
+    let attempted = 0;
+    const distanceStats: Record<string, { made: number; attempted: number; percentage: number }> = {};
+    for (const [dist, m] of Object.entries(madeByDist)) {
+      made += m;
+      attempted += 5;
+      distanceStats[dist] = {
+        made: m,
+        attempted: 5,
+        percentage: Number(((m / 5) * 100).toFixed(1)),
+      };
+    }
+    return {
+      id,
+      dayNumber,
+      maxDistanceFt: Math.max(...Object.keys(madeByDist).map(Number)),
+      durationSeconds: 90,
+      createdAt,
+      overall: {
+        made,
+        attempted,
+        percentage: attempted > 0 ? Number(((made / attempted) * 100).toFixed(1)) : 0,
+      },
+      distanceStats,
+      ...extra,
+    };
+  }
+
+  test("scopes scorecard to current lesson, excludes independent/other-course sessions, and shows empty state when unpracticed", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 4);
+    const sessions = [
+      makeSession("day1-old", 1, { 10: 5, 15: 3, 20: 2 }, "2026-11-01T10:00:00Z"),
+      makeSession("day1-new", 1, { 10: 5, 15: 4, 20: 4, 25: 2, 30: 2, 35: 1 }, "2026-11-02T10:00:00Z"),
+      makeSession("day2-only", 2, { 10: 5, 15: 5, 20: 5, 25: 4, 30: 3, 35: 3 }, "2026-11-03T10:00:00Z"),
+      makeSession("independent", null, { 10: 5, 15: 5, 20: 5, 25: 5, 30: 5, 35: 5 }, "2026-11-05T10:00:00Z"),
+      makeSession("other-course", 1, { 10: 5, 15: 5, 20: 5, 25: 5, 30: 5, 35: 5 }, "2026-11-06T10:00:00Z", {
+        courseId: "other-course-id",
+      }),
+    ];
+    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+      route.fulfill({ json: sessions }),
+    );
+
+    await openWithTheme(page, DAY_1_PATH, "light");
+    const progress = page.locator('[data-state="lesson-progress"]');
+    await expect(progress.locator('[data-state="latest-session"]')).toContainText("18/30(60%)");
+    await expect(progress.locator('[data-slot="next-focus"]')).toContainText("Work on 25ft");
+
+    // Navigate to Day 2 -> Day 2's latest session replaces Day 1's stats.
+    await page.locator('[data-state="nav-days"]').getByRole("link", { name: "Day 2 (completed)", exact: true }).click();
+    await expect(page).toHaveURL(/\/day\/2$/);
+    await expect(progress.locator('[data-state="latest-session"]')).toContainText("25/30(83.3%)");
+    await expect(progress.locator('[data-state="latest-session"]')).toContainText("Day 2");
+
+    // Navigate to Day 3 -> unpracticed lesson shows scoped empty state.
+    await page.locator('[data-state="nav-days"]').getByRole("link", { name: "Day 3 (completed)", exact: true }).click();
+    await expect(page).toHaveURL(/\/day\/3$/);
+    const empty = progress.locator('[data-state="empty"]');
+    await expect(empty).toBeVisible();
+    await expect(empty).toContainText("Day 3");
+    await expect(progress.locator('[data-state="latest-session"]')).toHaveCount(0);
+  });
+
+  test("completing a lesson without practicing renders blue Lesson Completed and advances next day to In Progress", async ({
+    page,
+  }) => {
+    let completed = false;
+    await page.route("**/api/*/complete-day", async (route) => {
+      completed = true;
+      await route.fulfill({ status: 200, json: { ok: true } });
+    });
+    await pinEnrollment(page, () => (completed ? 2 : 1));
+    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+      route.fulfill({ json: [] }),
+    );
+
+    await openWithTheme(page, DAY_1_PATH, "light");
+    const headerStatus = page.locator('[data-state="lesson-header"] [data-slot="lesson-status"]');
+    const progress = page.locator('[data-state="lesson-progress"]');
+    const day1Bar = progress.locator('[data-slot="day-indicators"] li[data-day="1"]');
+    const day2Bar = progress.locator('[data-slot="day-indicators"] li[data-day="2"]');
+    await expect(headerStatus).toHaveAttribute("data-status", "in-progress");
+    await expect(headerStatus).toHaveText("In Progress");
+    await expect(day1Bar).toHaveAttribute("data-status", "in-progress");
+    await expect(day1Bar).toHaveAttribute("aria-label", "Day 1: In Progress");
+    await expect(day2Bar).toHaveAttribute("data-status", "not-started");
+    await expect(progress).toContainText("0 of 5 days completed");
+    await expect(progress.getByText(/Current day: Day 1/)).toContainText("0%");
+
+    // Complete Day 1 without practicing.
+    await page.getByRole("button", { name: "Complete Day", exact: true }).click();
+    await expect(progress).toContainText("1 of 5 days completed");
+    await expect(progress.getByText(/Current day: Day 2/)).toContainText("20%");
+    await expect(headerStatus).toHaveAttribute("data-status", "lesson-completed");
+    await expect(headerStatus).toHaveText("Lesson Completed");
+    await expect(day1Bar).toHaveAttribute("data-status", "lesson-completed");
+    await expect(day1Bar).toHaveAttribute("aria-label", "Day 1: Lesson Completed, no practice recorded");
+    await expect(day2Bar).toHaveAttribute("data-status", "in-progress");
+    await expect(day2Bar).toHaveAttribute("aria-label", "Day 2: In Progress");
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`practicing without completing shows confirmed gradient pill, updates progress report immediately, keeps Day 1 in progress and percent at 0%, and replays in ${theme}`, async ({
+      page,
+    }) => {
+      await pinEnrollment(page, () => 1);
+      const sessions: ReturnType<typeof makeSession>[] = [];
+      await page.route("**/api/games/putting-course/sessions?*", (route) =>
+        route.fulfill({ json: sessions }),
+      );
+
+      let resolvePost!: () => void;
+      const postGate = new Promise<void>((resolve) => {
+        resolvePost = resolve;
+      });
+      await page.route("**/api/games/putting-course/session", async (route) => {
+        const body = route.request().postDataJSON() as {
+          dayNumber: number;
+          madeByDistance: Record<string, { made: number; attempted: number }>;
+        };
+        await postGate;
+        const madeByDist: Record<number, number> = {};
+        for (const [k, v] of Object.entries(body.madeByDistance)) {
+          madeByDist[Number(k)] = v.made;
+        }
+        sessions.push(
+          makeSession("saved-day-1", body.dayNumber, madeByDist, "2026-12-03T12:00:00Z"),
+        );
+        await route.fulfill({ status: 201, json: { id: "saved-day-1" } });
+      });
+
+      await openWithTheme(page, DAY_1_PATH, theme);
+      const progress = page.locator('[data-state="lesson-progress"]');
+      await expect(progress.locator('[data-state="empty"]')).toBeVisible();
+      const day1Bar = progress.locator('[data-slot="day-indicators"] li[data-day="1"]');
+      const day2Bar = progress.locator('[data-slot="day-indicators"] li[data-day="2"]');
+      await expect(day1Bar).toHaveAttribute("data-status", "in-progress");
+      await expect(day1Bar).toHaveAttribute("aria-label", "Day 1: In Progress");
+      await expect(day2Bar).toHaveAttribute("data-status", "not-started");
+
+      // Complete all 6 stations with 3/5 makes each (18/30 = 60%).
+      await completeLadderRound(page, ["make", "make", "make", "miss", "miss"]);
+
+      // While POST is still pending, success feedback MUST NOT render.
+      await expect(page.locator('[data-state="saving"]')).toBeVisible();
+      await expect(page.locator('[data-state="save-success"]')).toHaveCount(0);
+
+      // Confirm API persistence.
+      resolvePost();
+      const successBanner = page.locator('[data-state="save-success"]');
+      await expect(successBanner).toBeVisible();
+      await expect(successBanner).toContainText("Round saved · 18/30 (60%)");
+      await expect(successBanner).toContainText("Progress report updated");
+
+      // Verify gradient pill uses non-empty background-image and solid contrast.
+      const pillStyles = await successBanner.locator(".save-success-pill").evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { bgImage: style.backgroundImage, color: style.color };
+      });
+      expect(pillStyles.bgImage).toContain("linear-gradient");
+      expect(pillStyles.color).not.toBe("rgba(0, 0, 0, 0)");
+
+      // Progress report updates immediately; Day 1 stays yellow In Progress until Complete Day is clicked, and % stays 0%.
+      await expect(progress.locator('[data-state="latest-session"]')).toContainText("18/30(60%)");
+      await expect(day1Bar).toHaveAttribute("data-status", "in-progress");
+      await expect(day1Bar).toHaveAttribute("aria-label", "Day 1: In Progress, practice recorded");
+      await expect(page.locator('[data-state="lesson-header"] [data-slot="lesson-status"]')).toHaveAttribute(
+        "data-status",
+        "in-progress",
+      );
+      await expect(progress).toContainText("0 of 5 days completed");
+      await expect(progress.getByText(/Current day: Day 1/)).toContainText("0%");
+
+      // Instant replay: clicking Make clears the saved notice and starts round 2.
+      await page.getByRole("button", { name: /Make/ }).click();
+      await expect(page.locator('[data-state="save-success"]')).toHaveCount(0);
+      await expect(page.getByTestId("putts-remaining-value")).toHaveText("4");
+    });
+  }
+
+  test("completed days show gradient vs blue indicators, active day stays yellow, and practicing upgrades Lesson Completed to Completed with Practice", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 3);
+    const sessions = [
+      makeSession("day1-old", 1, { 10: 5, 15: 4, 20: 3, 25: 1 }, "2026-11-01T10:00:00Z"),
+    ];
+    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+      route.fulfill({ json: sessions }),
+    );
+    await page.route("**/api/games/putting-course/session", async (route) => {
+      const body = route.request().postDataJSON() as { dayNumber: number };
+      sessions.push(
+        makeSession(
+          `day${body.dayNumber}-practice`,
+          body.dayNumber,
+          { 10: 4, 15: 4, 20: 4, 25: 4, 30: 4, 35: 4 },
+          "2026-12-03T12:30:00Z",
+        ),
+      );
+      await route.fulfill({ status: 201, json: { id: `day${body.dayNumber}-practice` } });
+    });
+
+    await openWithTheme(page, DAY_1_PATH, "light");
+    const headerStatus = page.locator('[data-state="lesson-header"] [data-slot="lesson-status"]');
+    const indicators = page.locator('[data-slot="day-indicators"] li');
+    await expect(headerStatus).toHaveAttribute("data-status", "completed-with-practice");
+    await expect(headerStatus).toHaveText("Completed with Practice");
+    await expect(indicators.nth(0)).toHaveAttribute("data-status", "completed-with-practice");
+    await expect(indicators.nth(0)).toHaveAttribute("aria-label", "Day 1: Completed with Practice");
+    expect(
+      await indicators.nth(0).evaluate((el) => getComputedStyle(el).backgroundImage),
+    ).toContain("linear-gradient");
+    await expect(indicators.nth(1)).toHaveAttribute("data-status", "lesson-completed");
+    await expect(indicators.nth(1)).toHaveAttribute("aria-label", "Day 2: Lesson Completed, no practice recorded");
+    await expect(indicators.nth(2)).toHaveAttribute("data-status", "in-progress");
+    await expect(indicators.nth(2)).toHaveAttribute("aria-label", "Day 3: In Progress");
+    await expect(indicators.nth(3)).toHaveAttribute("data-status", "not-started");
+
+    // Navigate to Day 2 (Lesson Completed without practice) and complete a practice round to upgrade it.
+    await page.locator('[data-state="nav-days"]').getByRole("link", { name: "Day 2 (completed)", exact: true }).click();
+    await expect(page).toHaveURL(/\/day\/2$/);
+    await expect(headerStatus).toHaveAttribute("data-status", "lesson-completed");
+    await expect(headerStatus).toHaveText("Lesson Completed");
+
+    await completeLadderRound(page, ["make", "make", "make", "make", "miss"]);
+
+    await expect(page.locator('[data-state="save-success"]')).toContainText("Round saved · 24/30 (80%)");
+    await expect(page.locator('[data-state="latest-session"]')).toContainText("24/30(80%)");
+    await expect(headerStatus).toHaveAttribute("data-status", "completed-with-practice");
+    await expect(headerStatus).toHaveText("Completed with Practice");
+    await expect(indicators.nth(0)).toHaveAttribute("data-status", "completed-with-practice");
+    await expect(indicators.nth(1)).toHaveAttribute("data-status", "completed-with-practice");
+    await expect(indicators.nth(2)).toHaveAttribute("data-status", "in-progress");
+  });
+
+  test("failed session submission shows error state without fake success and recovers on retry", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 1);
+    const sessions: ReturnType<typeof makeSession>[] = [];
+    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+      route.fulfill({ json: sessions }),
+    );
+
+    let attempts = 0;
+    await page.route("**/api/games/putting-course/session", async (route) => {
+      attempts += 1;
+      if (attempts === 1) {
+        await route.fulfill({ status: 500, json: { error: "Database unavailable" } });
+        return;
+      }
+      sessions.push(
+        makeSession(
+          "retry-saved",
+          1,
+          { 10: 5, 15: 5, 20: 5, 25: 5, 30: 5, 35: 5 },
+          "2026-12-03T13:00:00Z",
+        ),
+      );
+      await route.fulfill({ status: 201, json: { id: "retry-saved" } });
+    });
+
+    await openWithTheme(page, DAY_1_PATH, "light");
+    await completeLadderRound(page);
+
+    const errorAlert = page.locator('[data-state="save-error"]');
+    await expect(errorAlert).toBeVisible();
+    await expect(errorAlert).toContainText("Database unavailable");
+    await expect(page.locator('[data-state="save-success"]')).toHaveCount(0);
+    await expect(page.locator('[data-state="lesson-progress"] [data-state="empty"]')).toBeVisible();
+    await expect(page.locator('[data-slot="day-indicators"] li[data-day="1"]')).toHaveAttribute(
+      "data-status",
+      "in-progress",
+    );
+    await expect(page.locator('[data-slot="day-indicators"] li[data-day="1"]')).toHaveAttribute(
+      "aria-label",
+      "Day 1: In Progress",
+    );
+
+    // Retry save succeeds and updates everything cleanly.
+    await errorAlert.getByRole("button", { name: "Retry save" }).click();
+    await expect(errorAlert).toHaveCount(0);
+    await expect(page.locator('[data-state="save-success"]')).toContainText("Round saved · 30/30 (100%)");
+    await expect(page.locator('[data-state="latest-session"]')).toContainText("30/30(100%)");
+    await expect(page.locator('[data-slot="day-indicators"] li[data-day="1"]')).toHaveAttribute(
+      "data-status",
+      "in-progress",
+    );
+    await expect(page.locator('[data-slot="day-indicators"] li[data-day="1"]')).toHaveAttribute(
+      "aria-label",
+      "Day 1: In Progress, practice recorded",
+    );
+    await expect(page.getByTestId("putts-remaining-value")).toHaveText("5");
+  });
 });
