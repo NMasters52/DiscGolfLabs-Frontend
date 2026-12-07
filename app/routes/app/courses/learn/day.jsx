@@ -63,12 +63,17 @@ export default function LearnDay() {
       gameSlot={
         <PuttingLadderGame
           key={`${course._id}:${day}`}
+          gameSlug={course.slug}
           courseId={course._id}
           dayNumber={day}
         />
       }
       progressSlot={
-        <PuttingProgressView gameSlug={course.slug} courseId={course._id} />
+        <PuttingProgressView
+          gameSlug={course.slug}
+          courseId={course._id}
+          dayNumber={day}
+        />
       }
     />
   );

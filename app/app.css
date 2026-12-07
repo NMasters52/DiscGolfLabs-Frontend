@@ -250,3 +250,24 @@
   -webkit-text-fill-color: transparent;
   animation: shimmer-sweep 5s linear infinite;
 }
+
+/* ===========================================================================
+   Putting ladder — saved session celebration pill (accent green → primary teal)
+   =========================================================================== */
+.save-success-pill {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 72%, #000) 0%,
+    var(--primary) 100%
+  );
+  color: var(--accent-foreground);
+}
+
+.dark .save-success-pill {
+  background-image: linear-gradient(
+    90deg,
+    var(--accent) 0%,
+    var(--primary) 100%
+  );
+  color: var(--accent-foreground);
+}
