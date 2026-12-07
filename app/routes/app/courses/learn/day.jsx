@@ -4,8 +4,10 @@ import {
   useParams,
 } from "react-router";
 import useCompleteDay from "../../../../queries/useCompleteDay";
+import { useGameSessions } from "../../../../queries/useGameSession";
 import { PuttingLadderGame } from "../../../../components/games/PuttingLadderGame";
 import { PuttingProgressView } from "../../../../components/games/PuttingProgressView";
+import { getPracticedDays } from "../../../../components/games/putting-progress-summary";
 import { LessonDayView } from "../../../../components/learn/LessonDayView";
 import { buildLessonDayViewModel } from "../../../../components/learn/lesson-day-view-model";
 import { getLearnDayRedirect } from "./redirect";
@@ -14,18 +16,19 @@ export default function LearnDay() {
   const { dayNumber, slug } = useParams();
   const { course, enrollment } = useOutletContext();
 
-  if (!course || !enrollment) {
-    return null;
-  }
-
   const day = Number(dayNumber);
+  const { data: sessions } = useGameSessions(course?.slug, course?._id);
 
   const {
     mutate: completeDay,
     isPending,
     error,
     isError,
-  } = useCompleteDay(course._id);
+  } = useCompleteDay(course?._id);
+
+  if (!course || !enrollment) {
+    return null;
+  }
 
   const redirectDestination = getLearnDayRedirect({
     dayNumber,
@@ -52,6 +55,7 @@ export default function LearnDay() {
     currentDay: enrollment.currentDay,
     courseSlug: slug,
     videoUrl: lesson.videoUrl,
+    practicedDays: getPracticedDays(sessions, course._id),
   });
 
   return (

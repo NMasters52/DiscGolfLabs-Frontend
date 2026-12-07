@@ -27,6 +27,28 @@ export function learnDayHref(courseSlug: string, day: number): string {
 
 export type LessonDayState = "completed" | "current" | "locked";
 
+export type LessonDayIndicatorStatus =
+  | "completed-with-practice"
+  | "lesson-completed"
+  | "in-progress"
+  | "not-started";
+
+export const LESSON_DAY_STATUS_LABELS: Record<
+  LessonDayIndicatorStatus,
+  string
+> = {
+  "completed-with-practice": "Completed with Practice",
+  "lesson-completed": "Lesson Completed",
+  "in-progress": "In Progress",
+  "not-started": "Not Started",
+};
+
+export interface LessonDayIndicator {
+  dayNumber: number;
+  status: LessonDayIndicatorStatus;
+  ariaLabel: string;
+}
+
 export function getLessonDayState(
   day: number,
   currentDay: number,
@@ -52,6 +74,7 @@ export interface LessonCourseProgress {
   /** 1-based active course day while in progress, or null when every day is completed. */
   activeDay: number | null;
   isCourseComplete: boolean;
+  dayIndicators: LessonDayIndicator[];
 }
 
 export interface LessonDayViewModelInput {
@@ -67,6 +90,8 @@ export interface LessonDayViewModelInput {
   currentDay: number;
   courseSlug: string;
   videoUrl?: string | null;
+  /** Day numbers with at least one recorded practice session for this course. */
+  practicedDays?: ReadonlySet<number> | readonly number[];
 }
 
 export interface LessonDayViewModel {
@@ -80,6 +105,8 @@ export interface LessonDayViewModel {
   totalDays: number;
   lessonTitle: string;
   dayState: LessonDayState;
+  /** Four-state status for the currently viewed day, matching the Progress Report indicator. */
+  dayStatus: LessonDayIndicatorStatus;
   /** Only the current day can be completed — mirrors the API's exact-match guard. */
   canComplete: boolean;
   /**
@@ -91,6 +118,43 @@ export interface LessonDayViewModel {
   media: LessonMediaFixture;
 }
 
+function buildDayIndicators(
+  totalDays: number,
+  completedDays: number,
+  activeDay: number | null,
+  practicedDays?: ReadonlySet<number> | readonly number[],
+): LessonDayIndicator[] {
+  const practicedSet = new Set(practicedDays);
+  const indicators: LessonDayIndicator[] = [];
+
+  for (let dayNum = 1; dayNum <= totalDays; dayNum++) {
+    const isLessonCompleted = dayNum <= completedDays;
+    const hasPractice = practicedSet.has(dayNum);
+
+    let status: LessonDayIndicatorStatus;
+    let ariaLabel: string;
+    if (isLessonCompleted && hasPractice) {
+      status = "completed-with-practice";
+      ariaLabel = `Day ${dayNum}: Completed with Practice`;
+    } else if (isLessonCompleted) {
+      status = "lesson-completed";
+      ariaLabel = `Day ${dayNum}: Lesson Completed, no practice recorded`;
+    } else if (dayNum === activeDay || hasPractice) {
+      status = "in-progress";
+      ariaLabel = hasPractice
+        ? `Day ${dayNum}: In Progress, practice recorded`
+        : `Day ${dayNum}: In Progress`;
+    } else {
+      status = "not-started";
+      ariaLabel = `Day ${dayNum}: Not Started`;
+    }
+
+    indicators.push({ dayNumber: dayNum, status, ariaLabel });
+  }
+
+  return indicators;
+}
+
 export function buildLessonDayViewModel(
   input: LessonDayViewModelInput,
 ): LessonDayViewModel {
@@ -98,6 +162,13 @@ export function buildLessonDayViewModel(
   const courseProgress = createCourseProgress(input.currentDay, input.totalDays);
   const isCourseComplete = input.currentDay > courseProgress.totalDays;
   const activeDay = isCourseComplete ? null : Math.max(1, input.currentDay);
+  const dayIndicators = buildDayIndicators(
+    courseProgress.totalDays,
+    courseProgress.completedDays,
+    activeDay,
+    input.practicedDays,
+  );
+  const dayStatus = dayIndicators[input.dayNumber - 1]?.status ?? "not-started";
 
   let continueCta: ContinueCtaModel | null = null;
   if (dayState === "completed") {
@@ -122,6 +193,7 @@ export function buildLessonDayViewModel(
     totalDays: courseProgress.totalDays,
     lessonTitle: input.title,
     dayState,
+    dayStatus,
     canComplete: dayState === "current",
     continueCta,
     progress: {
@@ -130,6 +202,7 @@ export function buildLessonDayViewModel(
       percent: courseProgress.percent,
       activeDay,
       isCourseComplete,
+      dayIndicators,
     },
     media: getLessonMediaFixture(
       input.courseSlug,
