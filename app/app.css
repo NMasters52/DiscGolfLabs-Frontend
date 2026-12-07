@@ -45,6 +45,10 @@
   --color-make-rate-arc: var(--make-rate-arc);
   --color-make-rate-track: var(--make-rate-track);
 
+  /* Lesson Progress Report status tokens */
+  --color-progress-in-progress: var(--progress-in-progress);
+  --color-progress-in-progress-foreground: var(--progress-in-progress-foreground);
+
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
 
@@ -98,6 +102,9 @@
     --make-rate-arc: #0da244;
     --make-rate-track: #8a9099;
 
+    --progress-in-progress: #eab308;
+    --progress-in-progress-foreground: #854d0e;
+
     --destructive: #ef4444;
     --destructive-foreground: #ffffff;
 
@@ -143,6 +150,9 @@
     /* Ring arc/track hold >= 3:1 non-text contrast on the #1e2a3d card. */
     --make-rate-arc: #33cb6b;
     --make-rate-track: #5c7899;
+
+    --progress-in-progress: #facc15;
+    --progress-in-progress-foreground: #fde047;
 
     --destructive: #ef4444;
     --destructive-foreground: #f0f4f8;
@@ -252,9 +262,10 @@
 }
 
 /* ===========================================================================
-   Putting ladder — saved session celebration pill (accent green → primary teal)
+   Putting ladder & Lesson Progress Report — shared status pills and swatches
    =========================================================================== */
-.save-success-pill {
+.save-success-pill,
+.progress-completed-with-practice {
   background-image: linear-gradient(
     90deg,
     color-mix(in srgb, var(--accent) 72%, #000) 0%,
@@ -263,11 +274,36 @@
   color: var(--accent-foreground);
 }
 
-.dark .save-success-pill {
+.dark .save-success-pill,
+.dark .progress-completed-with-practice {
   background-image: linear-gradient(
     90deg,
     var(--accent) 0%,
     var(--primary) 100%
   );
   color: var(--accent-foreground);
+}
+
+.progress-in-progress {
+  background-color: var(--progress-in-progress);
+  border: 1px solid #b8860b;
+  color: #422006;
+}
+
+.dark .progress-in-progress {
+  background-color: var(--progress-in-progress);
+  border: 1px solid transparent;
+  color: #0a192f;
+}
+
+.progress-not-started {
+  background-color: #ffffff;
+  border: 1.5px solid #94a3b8;
+  color: var(--muted-foreground);
+}
+
+.dark .progress-not-started {
+  background-color: transparent;
+  border: 1.5px solid rgba(240, 244, 248, 0.55);
+  color: rgba(240, 244, 248, 0.78);
 }

@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, Target } from "lucide-react";
+import { CheckCircle2, Target } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -13,7 +13,11 @@ import { Button } from "~/components/ui/button";
 import { Progress } from "~/components/ui/progress";
 import { Separator } from "~/components/ui/separator";
 import { cn } from "~/lib/utils";
-import type { LessonDayViewModel } from "./lesson-day-view-model";
+import {
+  LESSON_DAY_STATUS_LABELS,
+  type LessonDayIndicatorStatus,
+  type LessonDayViewModel,
+} from "./lesson-day-view-model";
 import {
   formatTimestamp,
   getActiveTranscriptSegment,
@@ -36,6 +40,30 @@ interface LessonDayViewProps {
 }
 
 const PLAYBACK_RATES: PlaybackRate[] = [1, 1.25, 1.5];
+
+const DAY_INDICATOR_CLASSES: Record<LessonDayIndicatorStatus, string> = {
+  "completed-with-practice": "progress-completed-with-practice",
+  "lesson-completed": "bg-primary text-primary-foreground",
+  "in-progress": "progress-in-progress",
+  "not-started": "progress-not-started",
+};
+
+const HEADER_STATUS_CLASSES: Record<LessonDayIndicatorStatus, string> = {
+  "completed-with-practice": "border-transparent progress-completed-with-practice",
+  "lesson-completed":
+    "border-primary/30 bg-primary/10 text-primary dark:bg-primary/15",
+  "in-progress":
+    "border-progress-in-progress/60 bg-progress-in-progress/15 text-progress-in-progress-foreground dark:border-progress-in-progress/45 dark:bg-progress-in-progress/15",
+  "not-started":
+    "border-border bg-white text-foreground dark:border-foreground/50 dark:bg-transparent dark:text-muted-foreground",
+};
+
+const PROGRESS_LEGEND_ORDER: readonly LessonDayIndicatorStatus[] = [
+  "completed-with-practice",
+  "lesson-completed",
+  "in-progress",
+  "not-started",
+];
 
 export function LessonDayView({
   viewModel,
@@ -94,27 +122,37 @@ export function LessonDayView({
     setPlaybackRate(nextRate);
   };
 
-  const dayNumbers = Array.from(
-    { length: viewModel.totalDays },
-    (_, index) => index + 1,
-  );
-
   return (
     <AppPageFrame
       className="pb-12 sm:p-6 lg:p-8"
       contentClassName="flex max-w-4xl flex-col gap-7 sm:gap-8"
     >
       {/* 1. Header: cardless editorial masthead */}
-      <header data-state="lesson-header" className="flex flex-col gap-3">
-        <p className="font-mono text-xs font-medium uppercase tracking-[0.2em] text-primary">
-          {viewModel.eyebrow} · Day {viewModel.dayNumber} of{" "}
-          {viewModel.totalDays} ·{" "}
-          {viewModel.dayState === "completed" ? "Completed" : "Current"}
-        </p>
+      <header
+        data-state="lesson-header"
+        className="mb-5 flex flex-col gap-3 sm:mb-8"
+      >
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <p className="font-mono text-xs font-medium uppercase tracking-[0.2em] text-primary">
+            {viewModel.eyebrow} · Day {viewModel.dayNumber} of{" "}
+            {viewModel.totalDays}
+          </p>
+          <span
+            data-slot="lesson-status"
+            data-status={viewModel.dayStatus}
+            className={cn(
+              "inline-flex items-center justify-center rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold uppercase leading-none tracking-[0.12em]",
+              HEADER_STATUS_CLASSES[viewModel.dayStatus],
+            )}
+          >
+            <span className="-mr-[0.12em]">
+              {LESSON_DAY_STATUS_LABELS[viewModel.dayStatus]}
+            </span>
+          </span>
+        </div>
         <h1 className="text-balance text-3xl font-semibold leading-[1.12] tracking-[-0.025em] text-foreground sm:text-[2.5rem]">
           {viewModel.heading}
         </h1>
-        <div className="mt-1 h-0.5 w-12 bg-primary" aria-hidden="true" />
       </header>
 
       {/* 2. Video: structured classroom player */}
@@ -140,15 +178,9 @@ export function LessonDayView({
         data-state="lesson-description"
         className="flex flex-col gap-3"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            Lesson Summary
-          </h2>
-          <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-foreground">
-            <Clock className="size-3.5 text-primary" aria-hidden="true" />
-            {viewModel.media.durationLabel} video
-          </span>
-        </div>
+        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+          Lesson Summary
+        </h2>
         <p className="max-w-prose text-base leading-relaxed text-foreground">
           {viewModel.description}
         </p>
@@ -218,95 +250,13 @@ export function LessonDayView({
         </Accordion>
       </section>
 
-      {/* 5. Progress report: workbook momentum + latest session */}
-      <section
-        aria-labelledby="classroom-progress-heading"
-        data-state="lesson-progress"
-        className="flex flex-col gap-3"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex flex-col gap-0.5">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
-              Step 2 · Progress
-            </p>
-            <h2
-              id="classroom-progress-heading"
-              className="text-lg font-semibold tracking-tight text-foreground"
-            >
-              Your Putting Progress
-            </h2>
-          </div>
-          <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
-            {viewModel.progress.percent}%
-          </span>
-        </div>
-
-        <div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 sm:p-6">
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-              <p className="font-medium text-foreground">
-                <span className="font-mono font-semibold tabular-nums">
-                  {viewModel.progress.completedDays} of{" "}
-                  {viewModel.progress.totalDays}
-                </span>{" "}
-                days completed
-              </p>
-              <p className="font-mono text-xs font-medium text-muted-foreground">
-                {viewModel.progress.activeDay !== null
-                  ? `Current day: Day ${viewModel.progress.activeDay}`
-                  : "Current day: Course complete"}
-              </p>
-            </div>
-
-            <div
-              aria-hidden="true"
-              className="grid gap-1.5"
-              style={{
-                gridTemplateColumns: `repeat(${viewModel.progress.totalDays}, minmax(0, 1fr))`,
-              }}
-            >
-              {dayNumbers.map((num) => {
-                const isDone = num <= viewModel.progress.completedDays;
-                const isCurrent = num === viewModel.progress.activeDay;
-                return (
-                  <div
-                    key={num}
-                    className={cn(
-                      "h-2 rounded-full transition-colors",
-                      isDone
-                        ? "bg-accent"
-                        : isCurrent
-                          ? "bg-primary"
-                          : "bg-muted",
-                    )}
-                  />
-                );
-              })}
-            </div>
-
-            <Progress
-              value={viewModel.progress.percent}
-              aria-label="Course progress"
-              className="sr-only"
-            />
-          </div>
-
-          <Separator />
-
-          {progressSlot}
-        </div>
-      </section>
-
-      {/* 6. Practice: guided putting ladder bay */}
+      {/* 5. Practice: guided putting ladder bay */}
       <section
         aria-labelledby="classroom-practice-heading"
         data-state="lesson-practice"
         className="flex flex-col gap-3"
       >
         <div className="flex flex-col gap-1">
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
-            Step 3 · Practice Drill
-          </p>
           <div className="flex items-center gap-2">
             <Target className="size-4 text-primary" aria-hidden="true" />
             <h2
@@ -325,6 +275,104 @@ export function LessonDayView({
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="h-1 w-full bg-primary" aria-hidden="true" />
           <div className="p-5 sm:p-6">{gameSlot}</div>
+        </div>
+      </section>
+
+      {/* 6. Progress report: workbook momentum + latest session */}
+      <section
+        aria-labelledby="classroom-progress-heading"
+        data-state="lesson-progress"
+        className="flex flex-col gap-3"
+      >
+        <h2
+          id="classroom-progress-heading"
+          className="text-lg font-semibold tracking-tight text-foreground"
+        >
+          Progress Report
+        </h2>
+
+        <div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 sm:p-6">
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+              <p className="font-medium text-foreground">
+                <span className="font-mono font-semibold tabular-nums">
+                  {viewModel.progress.completedDays} of{" "}
+                  {viewModel.progress.totalDays}
+                </span>{" "}
+                days completed
+              </p>
+              <p className="font-mono text-xs font-medium tabular-nums text-muted-foreground">
+                {viewModel.progress.activeDay !== null
+                  ? `Current day: Day ${viewModel.progress.activeDay}`
+                  : "Current day: Course complete"}
+                {" · "}
+                <span className="font-semibold text-foreground">
+                  {viewModel.progress.percent}%
+                </span>
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <ol
+                aria-label="Daily progress and practice indicators"
+                data-slot="day-indicators"
+                className="grid gap-1.5"
+                style={{
+                  gridTemplateColumns: `repeat(${viewModel.progress.totalDays}, minmax(0, 1fr))`,
+                }}
+              >
+                {viewModel.progress.dayIndicators.map((indicator) => (
+                  <li
+                    key={indicator.dayNumber}
+                    data-day={indicator.dayNumber}
+                    data-status={indicator.status}
+                    aria-label={indicator.ariaLabel}
+                    title={indicator.ariaLabel}
+                    className={cn(
+                      "flex h-7 items-center justify-center rounded-full px-1.5 font-mono text-[10px] font-semibold leading-none tracking-tight whitespace-nowrap transition-colors sm:text-[11px]",
+                      DAY_INDICATOR_CLASSES[indicator.status],
+                    )}
+                  >
+                    <span aria-hidden="true">Day {indicator.dayNumber}</span>
+                    <span className="sr-only">{indicator.ariaLabel}</span>
+                  </li>
+                ))}
+              </ol>
+
+              <ul
+                aria-label="Progress indicator legend"
+                data-slot="day-indicators-legend"
+                className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-muted-foreground"
+              >
+                {PROGRESS_LEGEND_ORDER.map((status) => (
+                  <li
+                    key={status}
+                    data-status={status}
+                    className="inline-flex items-center gap-1.5"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "size-2.5 shrink-0 rounded-full",
+                        DAY_INDICATOR_CLASSES[status],
+                      )}
+                    />
+                    <span>{LESSON_DAY_STATUS_LABELS[status]}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <Progress
+              value={viewModel.progress.percent}
+              aria-label="Course progress"
+              className="sr-only"
+            />
+          </div>
+
+          <Separator className="-mt-2" />
+
+          {progressSlot}
         </div>
       </section>
 
@@ -351,9 +399,6 @@ export function LessonDayView({
               aria-hidden="true"
             />
             <div className="flex flex-col gap-0.5">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                Step 4 · Milestone
-              </p>
               <p className="text-sm font-semibold text-foreground">
                 {viewModel.canComplete
                   ? `Finish Day ${viewModel.dayNumber} to unlock the next lesson.`

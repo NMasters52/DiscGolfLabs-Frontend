@@ -73,9 +73,6 @@ export function LessonVideoPlayer({
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-3.5 py-2.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
-              Step 1 · Watch
-            </span>
             <span className="truncate text-xs font-medium text-foreground sm:text-sm">
               {activeSegment ? activeSegment.heading : lessonTitle}
             </span>
