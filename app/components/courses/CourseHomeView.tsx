@@ -1,5 +1,6 @@
 import { CheckCircle2, ChevronRight, Lock, Play } from "lucide-react";
 import { Link } from "react-router";
+import { AppPageFrame } from "~/components/app/AppPageFrame";
 import { Button } from "~/components/ui/button";
 import {
   Card,
@@ -26,12 +27,10 @@ function CourseHomeFrame({
   title: string;
 }) {
   return (
-    <div className="flex flex-1 flex-col bg-muted/30 p-4 md:p-6">
-      <div className="mx-auto w-full max-w-5xl">
-        <h1 className="sr-only">{title}</h1>
-        {children}
-      </div>
-    </div>
+    <AppPageFrame>
+      <h1 className="sr-only">{title}</h1>
+      {children}
+    </AppPageFrame>
   );
 }
 

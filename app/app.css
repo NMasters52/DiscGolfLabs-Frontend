@@ -10,8 +10,7 @@
 /* ---------------------------------------------------------------------------
    Theme
    Maps CSS custom properties → Tailwind utility tokens.
-   All color values are consumed via hsl(), so raw variables store
-   "H S% L%" channel values (no hsl() wrapper in the variable itself).
+   Color tokens are stored as hex literals inside :root and .dark below.
 --------------------------------------------------------------------------- */
 @theme inline {
   /* Typography — Inter is loaded via Google Fonts in root.tsx; monospace
@@ -45,6 +44,11 @@
      accent used by hovers/landing stays untouched. */
   --color-make-rate-arc: var(--make-rate-arc);
   --color-make-rate-track: var(--make-rate-track);
+
+  /* Lesson Progress Report status tokens */
+  --color-progress-in-progress: var(--progress-in-progress);
+  --color-progress-in-progress-foreground: var(--progress-in-progress-foreground);
+  --color-progress-completed-foreground: var(--progress-completed-foreground);
 
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
@@ -99,6 +103,10 @@
     --make-rate-arc: #0da244;
     --make-rate-track: #8a9099;
 
+    --progress-in-progress: #eab308;
+    --progress-in-progress-foreground: #854d0e;
+    --progress-completed-foreground: #155e75;
+
     --destructive: #ef4444;
     --destructive-foreground: #ffffff;
 
@@ -107,6 +115,15 @@
     --ring: #0e7490;
 
     --radius: 0.75rem;
+
+    --sidebar: #eef3f1;
+    --sidebar-foreground: #244047;
+    --sidebar-primary: #0e7490;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #dcefed;
+    --sidebar-accent-foreground: #0e5c70;
+    --sidebar-border: #d7e4e1;
+    --sidebar-ring: #0e7490;
   }
 
   /* --- Dark theme (Disc Golf Lab) ---------------------------------------- */
@@ -136,12 +153,25 @@
     --make-rate-arc: #33cb6b;
     --make-rate-track: #5c7899;
 
+    --progress-in-progress: #facc15;
+    --progress-in-progress-foreground: #fde047;
+    --progress-completed-foreground: var(--primary);
+
     --destructive: #ef4444;
     --destructive-foreground: #f0f4f8;
 
     --border: #2d4a6f;
     --input: #2d4a6f;
     --ring: #6deaf9;
+
+    --sidebar: #111720;
+    --sidebar-foreground: #f4f4f5;
+    --sidebar-primary: #6deaf9;
+    --sidebar-primary-foreground: #0a192f;
+    --sidebar-accent: #1d3440;
+    --sidebar-accent-foreground: #6deaf9;
+    --sidebar-border: #24374c;
+    --sidebar-ring: #6deaf9;
   }
 
   /* --- Global resets ------------------------------------------------------- */
@@ -158,28 +188,6 @@
   body {
     @apply bg-background text-foreground;
   }
-}
-
-:root {
-  --sidebar: #eef3f1;
-  --sidebar-foreground: #244047;
-  --sidebar-primary: #0e7490;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #dcefed;
-  --sidebar-accent-foreground: #0e5c70;
-  --sidebar-border: #d7e4e1;
-  --sidebar-ring: #0e7490;
-}
-
-.dark {
-  --sidebar: #111720;
-  --sidebar-foreground: hsl(240 4.8% 95.9%);
-  --sidebar-primary: #6deaf9;
-  --sidebar-primary-foreground: #0a192f;
-  --sidebar-accent: #1d3440;
-  --sidebar-accent-foreground: #6deaf9;
-  --sidebar-border: #24374c;
-  --sidebar-ring: #6deaf9;
 }
 
 /* ---------------------------------------------------------------------------
@@ -254,4 +262,65 @@
   color: transparent;
   -webkit-text-fill-color: transparent;
   animation: shimmer-sweep 5s linear infinite;
+}
+
+/* ===========================================================================
+   Putting ladder & Lesson Progress Report — shared status pills and swatches
+   =========================================================================== */
+.save-success-pill,
+.progress-completed-with-practice {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 72%, #000) 0%,
+    var(--primary) 100%
+  );
+  color: var(--accent-foreground);
+}
+
+.dark .save-success-pill,
+.dark .progress-completed-with-practice {
+  background-image: linear-gradient(
+    90deg,
+    var(--accent) 0%,
+    var(--primary) 100%
+  );
+  color: var(--accent-foreground);
+}
+
+.progress-in-progress {
+  background-color: var(--progress-in-progress);
+  border: 1px solid #b8860b;
+  color: #422006;
+}
+
+.dark .progress-in-progress {
+  background-color: var(--progress-in-progress);
+  border: 1px solid transparent;
+  color: #0a192f;
+}
+
+.progress-not-started {
+  background-color: #ffffff;
+  border: 1.5px solid #94a3b8;
+  color: var(--muted-foreground);
+}
+
+.dark .progress-not-started {
+  background-color: transparent;
+  border: 1.5px solid rgba(240, 244, 248, 0.55);
+  color: rgba(240, 244, 248, 0.78);
+}
+
+.progress-unknown {
+  background-color: var(--muted);
+  border: 1px solid var(--border);
+  /* #5d5d61 (not --muted-foreground #6e6e73): the muted token misses AA
+     (4.36:1) on the muted background; this stays visually muted at 5.64:1. */
+  color: #5d5d61;
+}
+
+.dark .progress-unknown {
+  background-color: var(--muted);
+  border: 1px solid var(--border);
+  color: rgba(240, 244, 248, 0.72);
 }

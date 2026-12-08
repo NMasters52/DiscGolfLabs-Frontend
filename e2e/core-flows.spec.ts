@@ -125,7 +125,7 @@ test("putting progress fits a 320px phone after sessions exist", async ({ page }
   }] }));
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/app/courses/putting-course/learn/day/1");
-  await expect(page.getByRole("heading", { name: "Your Putting Progress" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Progress Report" })).toBeVisible();
   await expect(page.getByRole("link", { name: /View all sessions/i })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   // The sessions page carries the same invariant: per-distance progress

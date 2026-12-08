@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import { AppPageFrame } from "~/components/app/AppPageFrame";
 import {
   Card,
   CardContent,
@@ -12,11 +13,10 @@ interface SessionsViewProps {
   viewModel: SessionsViewModel;
 }
 
-/** Mirrors LessonDayView's LessonFrame: the muted canvas with a centered column. */
+/** Mirrors the shared authenticated page frame with vertical section spacing. */
 export function SessionsView({ viewModel }: SessionsViewProps) {
   return (
-    <div className="flex flex-1 flex-col bg-muted/30 p-4 md:p-6">
-      <div className="mx-auto w-full max-w-5xl space-y-6">
+    <AppPageFrame contentClassName="space-y-6">
         {viewModel.state === "loading" && (
           <p
             data-state="loading"
@@ -182,7 +182,6 @@ export function SessionsView({ viewModel }: SessionsViewProps) {
             </ul>
           </>
         )}
-      </div>
-    </div>
+    </AppPageFrame>
   );
 }
