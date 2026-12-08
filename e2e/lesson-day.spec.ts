@@ -200,7 +200,7 @@ test.describe("lesson day composition", () => {
       page.getByRole("heading", { name: "Progress Report" }),
     ).toBeVisible();
     await expect(progressSection).toContainText(/0\s*(\/|of)\s*5/);
-    await expect(progressSection.getByText(/Current day: Day 1/)).toContainText("0%");
+    await expect(progressSection.getByText(/Current day: Day 1/)).toHaveText("Current day: Day 1 · 0%");
     const indicators = progressSection.locator('[data-slot="day-indicators"] li');
     await expect(indicators).toHaveCount(5);
     await expect(indicators.nth(0)).toHaveAttribute("data-status", "in-progress");
@@ -679,12 +679,12 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     await expect(day1Bar).toHaveAttribute("aria-label", "Day 1: In Progress");
     await expect(day2Bar).toHaveAttribute("data-status", "not-started");
     await expect(progress).toContainText("0 of 5 days completed");
-    await expect(progress.getByText(/Current day: Day 1/)).toContainText("0%");
+    await expect(progress.getByText(/Current day: Day 1/)).toHaveText("Current day: Day 1 · 0%");
 
     // Complete Day 1 without practicing.
     await page.getByRole("button", { name: "Complete Day", exact: true }).click();
     await expect(progress).toContainText("1 of 5 days completed");
-    await expect(progress.getByText(/Current day: Day 2/)).toContainText("20%");
+    await expect(progress.getByText(/Current day: Day 2/)).toHaveText("Current day: Day 2 · 20%");
     await expect(headerStatus).toHaveAttribute("data-status", "lesson-completed");
     await expect(headerStatus).toHaveText("Lesson Completed");
     await expect(day1Bar).toHaveAttribute("data-status", "lesson-completed");
@@ -707,7 +707,12 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
       const postGate = new Promise<void>((resolve) => {
         resolvePost = resolve;
       });
+      let resolvePostStarted!: () => void;
+      const postStarted = new Promise<void>((resolve) => {
+        resolvePostStarted = resolve;
+      });
       await page.route("**/api/games/putting-course/session", async (route) => {
+        resolvePostStarted();
         const body = route.request().postDataJSON() as {
           dayNumber: number;
           madeByDistance: Record<string, { made: number; attempted: number }>;
@@ -735,24 +740,97 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
       // Complete all 6 stations with 3/5 makes each (18/30 = 60%).
       await completeLadderRound(page, ["make", "make", "make", "miss", "miss"]);
 
-      // While POST is still pending, success feedback MUST NOT render.
+      // While POST is still pending, success feedback MUST NOT render. Wait
+      // for the interceptor to actually receive the request first: "saving"
+      // renders before the token lookup that precedes the POST.
       await expect(page.locator('[data-state="saving"]')).toBeVisible();
-      await expect(page.locator('[data-state="save-success"]')).toHaveCount(0);
-
-      // Confirm API persistence.
-      resolvePost();
+      await postStarted;
+      try {
+        await expect(page.locator('[data-state="save-success"]')).toHaveCount(0);
+      } finally {
+        // Confirm API persistence. Release the gate even if the assertion
+        // above fails, so the pending request can settle.
+        resolvePost();
+      }
       const successBanner = page.locator('[data-state="save-success"]');
       await expect(successBanner).toBeVisible();
       await expect(successBanner).toContainText("Round saved · 18/30 (60%)");
       await expect(successBanner).toContainText("Progress report updated");
 
-      // Verify gradient pill uses non-empty background-image and solid contrast.
+      // The pill must keep a gradient AND legible text over it in this theme.
+      // Stops are parsed from the pill's own computed gradient, so the check
+      // tracks whatever app.css renders per theme (light mixes 72% accent
+      // with black; dark uses raw accent) and still requires WCAG AA (4.5:1).
       const pillStyles = await successBanner.locator(".save-success-pill").evaluate((el) => {
         const style = getComputedStyle(el);
-        return { bgImage: style.backgroundImage, color: style.color };
+        // Blink serializes computed colors as rgb(...) (0-255 channels),
+        // color(srgb ...) (0-1 channels), or #hex; anything else (oklch,
+        // lab, translucent stops) fails loudly rather than measuring garbage.
+        const parseColor = (cssColor: string): [number, number, number] => {
+          const scaled = (values: string[]): [number, number, number] => [
+            Number(values[0]) * 255,
+            Number(values[1]) * 255,
+            Number(values[2]) * 255,
+          ];
+          let m = cssColor.match(
+            /^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)$/,
+          );
+          if (m) {
+            if (m[4] !== undefined && Number(m[4]) < 0.99) {
+              throw new Error(`Unexpected translucent stop: ${cssColor}`);
+            }
+            return scaled([m[1], m[2], m[3]]);
+          }
+          m = cssColor.match(
+            /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)$/,
+          );
+          if (m) {
+            if (m[4] !== undefined && Number(m[4]) < 0.99) {
+              throw new Error(`Unexpected translucent stop: ${cssColor}`);
+            }
+            // rgb() channels are already 0-255; only srgb() ones are 0-1.
+            return [Number(m[1]), Number(m[2]), Number(m[3])];
+          }
+          m = cssColor.match(/^#([0-9a-f]{6})$/i);
+          if (m) {
+            return [
+              parseInt(m[1].slice(0, 2), 16),
+              parseInt(m[1].slice(2, 4), 16),
+              parseInt(m[1].slice(4, 6), 16),
+            ];
+          }
+          throw new Error(`Unrecognized color format: ${cssColor}`);
+        };
+        // Capture the supported token forms AND the common modern ones so an
+        // unsupported stop (oklch, color-mix leftovers) is rejected instead
+        // of silently skipped.
+        const stops = [
+          ...style.backgroundImage.matchAll(
+            /color-mix\([^)]*\)|color\([^)]*\)|rgba?\([^)]*\)|oklch\([^)]*\)|oklab\([^)]*\)|lab\([^)]*\)|lch\([^)]*\)|hsl\([^)]*\)|hwb\([^)]*\)|#[0-9a-fA-F]{6,8}/g,
+          ),
+        ].map((match) => parseColor(match[0]));
+        if (stops.length < 2) {
+          throw new Error(`No gradient stops found in: ${style.backgroundImage}`);
+        }
+        const lum = ([r, g, b]: [number, number, number]) => {
+          const f = (v: number) => {
+            const c = v / 255;
+            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+        };
+        const contrast = (a: [number, number, number], b: [number, number, number]) => {
+          const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x);
+          return (l1 + 0.05) / (l2 + 0.05);
+        };
+        const text = parseColor(style.color);
+        return {
+          bgImage: style.backgroundImage,
+          worst: Math.min(...stops.map((stop) => contrast(text, stop))),
+        };
       });
       expect(pillStyles.bgImage).toContain("linear-gradient");
-      expect(pillStyles.color).not.toBe("rgba(0, 0, 0, 0)");
+      expect(pillStyles.worst).toBeGreaterThanOrEqual(4.5);
 
       // Progress report updates immediately; Day 1 stays yellow In Progress until Complete Day is clicked, and % stays 0%.
       await expect(progress.locator('[data-state="latest-session"]')).toContainText("18/30(60%)");
@@ -763,7 +841,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
         "in-progress",
       );
       await expect(progress).toContainText("0 of 5 days completed");
-      await expect(progress.getByText(/Current day: Day 1/)).toContainText("0%");
+      await expect(progress.getByText(/Current day: Day 1/)).toHaveText("Current day: Day 1 · 0%");
 
       // Instant replay: clicking Make clears the saved notice and starts round 2.
       await page.getByRole("button", { name: /Make/ }).click();
@@ -810,6 +888,40 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     await expect(indicators.nth(2)).toHaveAttribute("data-status", "in-progress");
     await expect(indicators.nth(2)).toHaveAttribute("aria-label", "Day 3: In Progress");
     await expect(indicators.nth(3)).toHaveAttribute("data-status", "not-started");
+    // Pin each status to its semantic color token (app.css): a CSS swap of
+    // blue/yellow/white between statuses fails here. completed-with-practice
+    // is pinned to its gradient by the assertion above.
+    const statusMismatches = await page.locator('[data-slot="day-indicators"]').evaluate((ol) => {
+      const resolve = (token: string): string => {
+        const probe = document.createElement("span");
+        probe.style.backgroundColor = token;
+        ol.appendChild(probe);
+        const resolved = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return resolved;
+      };
+      const expectedByStatus: Record<string, string> = {
+        "lesson-completed": resolve("var(--primary)"),
+        "in-progress": resolve("var(--progress-in-progress)"),
+        "not-started": resolve("#ffffff"),
+      };
+      const mismatches = Array.from(ol.children).flatMap((li) => {
+        const status = (li as HTMLElement).dataset.status ?? "";
+        const expected = expectedByStatus[status];
+        if (!expected) return [];
+        const actual = getComputedStyle(li).backgroundColor;
+        return actual === expected ? [] : [`${status}: ${actual} != ${expected}`];
+      });
+      const solid = Object.values(expectedByStatus);
+      // Distinctness within the solid statuses: two statuses sharing one
+      // color would satisfy their individual pins while erasing the
+      // blue/yellow distinction.
+      if (new Set(solid).size !== solid.length) {
+        mismatches.push(`solid status colors are not distinct: ${solid.join(", ")}`);
+      }
+      return mismatches;
+    });
+    expect(statusMismatches).toEqual([]);
 
     // Navigate to Day 2 (Lesson Completed without practice) and complete a practice round to upgrade it.
     await page.locator('[data-state="nav-days"]').getByRole("link", { name: "Day 2 (completed)", exact: true }).click();
@@ -838,19 +950,27 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     );
 
     let attempts = 0;
+    const bodies: Array<{
+      dayNumber: number;
+      madeByDistance: Record<string, { made: number; attempted: number }>;
+    }> = [];
     await page.route("**/api/games/putting-course/session", async (route) => {
       attempts += 1;
+      const body = route.request().postDataJSON() as {
+        dayNumber: number;
+        madeByDistance: Record<string, { made: number; attempted: number }>;
+      };
+      bodies.push(body);
       if (attempts === 1) {
         await route.fulfill({ status: 500, json: { error: "Database unavailable" } });
         return;
       }
+      const madeByDist: Record<number, number> = {};
+      for (const [k, v] of Object.entries(body.madeByDistance)) {
+        madeByDist[Number(k)] = v.made;
+      }
       sessions.push(
-        makeSession(
-          "retry-saved",
-          1,
-          { 10: 5, 15: 5, 20: 5, 25: 5, 30: 5, 35: 5 },
-          "2026-12-03T13:00:00Z",
-        ),
+        makeSession("retry-saved", body.dayNumber, madeByDist, "2026-12-03T13:00:00Z"),
       );
       await route.fulfill({ status: 201, json: { id: "retry-saved" } });
     });
@@ -877,6 +997,11 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     await expect(errorAlert).toHaveCount(0);
     await expect(page.locator('[data-state="save-success"]')).toContainText("Round saved · 30/30 (100%)");
     await expect(page.locator('[data-state="latest-session"]')).toContainText("30/30(100%)");
+    // The retry must resubmit the SAME round for the SAME lesson: identical
+    // payload to the failed attempt, still scoped to Day 1.
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]).toEqual(bodies[0]);
+    expect(bodies[1].dayNumber).toBe(1);
     await expect(page.locator('[data-slot="day-indicators"] li[data-day="1"]')).toHaveAttribute(
       "data-status",
       "in-progress",
@@ -886,5 +1011,8 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
       "Day 1: In Progress, practice recorded",
     );
     await expect(page.getByTestId("putts-remaining-value")).toHaveText("5");
+    // "5" also shows on the completed board; only a fresh round resets the
+    // station back to 10ft, so pin that too.
+    await expect(page.getByTestId("current-distance-value")).toHaveText("10ft");
   });
 });
