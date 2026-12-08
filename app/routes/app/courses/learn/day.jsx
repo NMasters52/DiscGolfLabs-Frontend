@@ -17,7 +17,20 @@ export default function LearnDay() {
   const { course, enrollment } = useOutletContext();
 
   const day = Number(dayNumber);
-  const { data: sessions } = useGameSessions(course?.slug, course?._id);
+  const {
+    data: sessions,
+    isPending: isSessionsPending,
+    isError: isSessionsError,
+  } = useGameSessions(course?.slug, course?._id);
+
+  const sessionsStatus =
+    sessions !== undefined
+      ? "ready"
+      : isSessionsError
+        ? "error"
+        : isSessionsPending
+          ? "loading"
+          : "error";
 
   const {
     mutate: completeDay,
@@ -56,6 +69,7 @@ export default function LearnDay() {
     courseSlug: slug,
     videoUrl: lesson.videoUrl,
     practicedDays: getPracticedDays(sessions, course._id),
+    sessionsStatus,
   });
 
   return (

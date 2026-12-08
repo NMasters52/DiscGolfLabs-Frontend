@@ -16,6 +16,7 @@ import { cn } from "~/lib/utils";
 import {
   LESSON_DAY_STATUS_LABELS,
   type LessonDayIndicatorStatus,
+  type LessonDayStatus,
   type LessonDayViewModel,
 } from "./lesson-day-view-model";
 import {
@@ -46,19 +47,20 @@ const DAY_INDICATOR_CLASSES: Record<LessonDayIndicatorStatus, string> = {
   "lesson-completed": "bg-primary text-primary-foreground",
   "in-progress": "progress-in-progress",
   "not-started": "progress-not-started",
+  unknown: "progress-unknown",
 };
 
-const HEADER_STATUS_CLASSES: Record<LessonDayIndicatorStatus, string> = {
+const HEADER_STATUS_CLASSES: Record<LessonDayStatus, string> = {
   "completed-with-practice": "border-transparent progress-completed-with-practice",
   "lesson-completed":
-    "border-primary/30 bg-primary/10 text-primary dark:bg-primary/15",
+    "border-primary/30 bg-primary/10 text-progress-completed-foreground dark:bg-primary/15",
   "in-progress":
     "border-progress-in-progress/60 bg-progress-in-progress/15 text-progress-in-progress-foreground dark:border-progress-in-progress/45 dark:bg-progress-in-progress/15",
   "not-started":
     "border-border bg-white text-foreground dark:border-foreground/50 dark:bg-transparent dark:text-muted-foreground",
 };
 
-const PROGRESS_LEGEND_ORDER: readonly LessonDayIndicatorStatus[] = [
+const PROGRESS_LEGEND_ORDER: readonly LessonDayStatus[] = [
   "completed-with-practice",
   "lesson-completed",
   "in-progress",
@@ -329,11 +331,16 @@ export function LessonDayView({
                     aria-label={indicator.ariaLabel}
                     title={indicator.ariaLabel}
                     className={cn(
-                      "flex h-7 items-center justify-center rounded-full px-1.5 font-mono text-[10px] font-semibold leading-none tracking-tight whitespace-nowrap transition-colors sm:text-[11px]",
+                      "flex h-7 items-center justify-center gap-0.5 rounded-full px-1.5 font-mono text-[10px] font-semibold leading-none tracking-tight whitespace-nowrap transition-colors sm:text-[11px]",
                       DAY_INDICATOR_CLASSES[indicator.status],
                     )}
                   >
-                    <span aria-hidden="true">Day {indicator.dayNumber}</span>
+                    <span data-slot="indicator-label" aria-hidden="true">
+                      <span className="max-sm:hidden">Day </span>{indicator.dayNumber}
+                    </span>
+                    {indicator.status === "completed-with-practice" && (
+                      <span aria-hidden="true">✓</span>
+                    )}
                     <span className="sr-only">{indicator.ariaLabel}</span>
                   </li>
                 ))}
@@ -353,10 +360,12 @@ export function LessonDayView({
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "size-2.5 shrink-0 rounded-full",
+                        "inline-flex size-3.5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold leading-none",
                         DAY_INDICATOR_CLASSES[status],
                       )}
-                    />
+                    >
+                      {status === "completed-with-practice" ? "✓" : null}
+                    </span>{" "}
                     <span>{LESSON_DAY_STATUS_LABELS[status]}</span>
                   </li>
                 ))}

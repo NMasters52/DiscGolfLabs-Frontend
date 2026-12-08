@@ -205,13 +205,13 @@ test.describe("lesson day composition", () => {
     await expect(indicators).toHaveCount(5);
     await expect(indicators.nth(0)).toHaveAttribute("data-status", "in-progress");
     await expect(indicators.nth(0)).toHaveAttribute("aria-label", "Day 1: In Progress, practice recorded");
-    await expect(indicators.nth(0)).toContainText("Day 1");
+    await expect(indicators.nth(0).locator('span[data-slot="indicator-label"]')).toHaveText("Day 1");
     await expect(indicators.nth(1)).toHaveAttribute("data-status", "not-started");
     await expect(indicators.nth(1)).toHaveAttribute("aria-label", "Day 2: Not Started");
-    await expect(indicators.nth(1)).toContainText("Day 2");
+    await expect(indicators.nth(1).locator('span[data-slot="indicator-label"]')).toHaveText("Day 2");
     const legendItems = progressSection.locator('[data-slot="day-indicators-legend"] li');
     await expect(legendItems).toHaveText([
-      "Completed with Practice",
+      "✓ Completed with Practice",
       "Lesson Completed",
       "In Progress",
       "Not Started",
@@ -1014,5 +1014,95 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     // "5" also shows on the completed board; only a fresh round resets the
     // station back to 10ft, so pin that too.
     await expect(page.getByTestId("current-distance-value")).toHaveText("10ft");
+  });
+
+  test("defers practice claims until sessions load instead of flashing false no-practice state", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 3);
+    const sessions = [
+      makeSession("day1-practiced", 1, { 10: 5, 15: 4, 20: 3, 25: 2 }, "2026-11-01T10:00:00Z"),
+    ];
+
+    let resolveSessions!: () => void;
+    const sessionsGate = new Promise<void>((resolve) => {
+      resolveSessions = resolve;
+    });
+    let resolveSessionsStarted!: () => void;
+    const sessionsStarted = new Promise<void>((resolve) => {
+      resolveSessionsStarted = resolve;
+    });
+    await page.route("**/api/games/putting-course/sessions?*", async (route) => {
+      resolveSessionsStarted();
+      await sessionsGate;
+      await route.fulfill({ json: sessions });
+    });
+
+    const day1Bar = page.locator('[data-slot="day-indicators"] li[data-day="1"]');
+    const headerStatus = page.locator('[data-state="lesson-header"] [data-slot="lesson-status"]');
+    try {
+      await openWithTheme(page, DAY_1_PATH, "light");
+      await sessionsStarted;
+
+      await expect(day1Bar).toBeVisible();
+      await expect(day1Bar).toHaveAttribute("data-status", "unknown");
+      await expect(day1Bar).toHaveAttribute("aria-label", "Day 1");
+      await expect(headerStatus).toHaveText("Lesson Completed");
+      await expect(page.getByText(/no practice recorded/i)).toHaveCount(0);
+      expect(
+        await page.evaluate(() => document.body.innerHTML.toLowerCase()),
+      ).not.toContain("no practice recorded");
+    } finally {
+      resolveSessions();
+    }
+
+    await expect(day1Bar).toHaveAttribute("data-status", "completed-with-practice");
+    await expect(day1Bar).toHaveAttribute("aria-label", "Day 1: Completed with Practice");
+    await expect(
+      day1Bar.locator('span[aria-hidden="true"]:not([data-slot="indicator-label"])'),
+    ).toHaveText("✓");
+    await expect(headerStatus).toHaveText("Completed with Practice");
+  });
+
+  test("day indicators do not overflow their tracks on compact mobile viewports", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 3);
+    const sessions = [
+      makeSession("day1-practiced", 1, { 10: 5, 15: 4, 20: 3, 25: 2 }, "2026-11-01T10:00:00Z"),
+    ];
+    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+      route.fulfill({ json: sessions }),
+    );
+
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto(DAY_1_PATH);
+
+    const indicators = page.locator('[data-slot="day-indicators"] li');
+    const day1Bar = page.locator('[data-slot="day-indicators"] li[data-day="1"]');
+    await expect(day1Bar).toHaveAttribute("data-status", "completed-with-practice");
+
+    const assertIndicatorsFit = async () => {
+      const completedWithPracticeCount = await page
+        .locator('[data-slot="day-indicators"] li[data-status="completed-with-practice"]')
+        .count();
+      expect(completedWithPracticeCount).toBeGreaterThanOrEqual(1);
+
+      const overflowing = await indicators.evaluateAll((lis) =>
+        lis.flatMap((li) => {
+          if (li.scrollWidth <= li.clientWidth) return [];
+          const text = (li.textContent ?? "").trim();
+          return [
+            `day=${li.getAttribute("data-day")} status=${li.getAttribute("data-status")} text=${JSON.stringify(text)} scrollWidth=${li.scrollWidth} clientWidth=${li.clientWidth}`,
+          ];
+        }),
+      );
+      expect(overflowing).toEqual([]);
+    };
+
+    await assertIndicatorsFit();
+
+    await page.setViewportSize({ width: 375, height: 700 });
+    await assertIndicatorsFit();
   });
 });

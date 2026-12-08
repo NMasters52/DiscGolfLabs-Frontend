@@ -27,16 +27,17 @@ export function learnDayHref(courseSlug: string, day: number): string {
 
 export type LessonDayState = "completed" | "current" | "locked";
 
-export type LessonDayIndicatorStatus =
+export type SessionsStatus = "loading" | "error" | "ready";
+
+export type LessonDayStatus =
   | "completed-with-practice"
   | "lesson-completed"
   | "in-progress"
   | "not-started";
 
-export const LESSON_DAY_STATUS_LABELS: Record<
-  LessonDayIndicatorStatus,
-  string
-> = {
+export type LessonDayIndicatorStatus = LessonDayStatus | "unknown";
+
+export const LESSON_DAY_STATUS_LABELS: Record<LessonDayStatus, string> = {
   "completed-with-practice": "Completed with Practice",
   "lesson-completed": "Lesson Completed",
   "in-progress": "In Progress",
@@ -92,6 +93,8 @@ export interface LessonDayViewModelInput {
   videoUrl?: string | null;
   /** Day numbers with at least one recorded practice session for this course. */
   practicedDays?: ReadonlySet<number> | readonly number[];
+  /** Fetch status of practice sessions; defaults to "ready" when omitted. */
+  sessionsStatus?: SessionsStatus;
 }
 
 export interface LessonDayViewModel {
@@ -105,8 +108,8 @@ export interface LessonDayViewModel {
   totalDays: number;
   lessonTitle: string;
   dayState: LessonDayState;
-  /** Four-state status for the currently viewed day, matching the Progress Report indicator. */
-  dayStatus: LessonDayIndicatorStatus;
+  /** Four-state status for the currently viewed day, derived from enrollment and (when ready) practice. */
+  dayStatus: LessonDayStatus;
   /** Only the current day can be completed — mirrors the API's exact-match guard. */
   canComplete: boolean;
   /**
@@ -123,7 +126,19 @@ function buildDayIndicators(
   completedDays: number,
   activeDay: number | null,
   practicedDays?: ReadonlySet<number> | readonly number[],
+  sessionsStatus: SessionsStatus = "ready",
 ): LessonDayIndicator[] {
+  if (sessionsStatus !== "ready") {
+    return Array.from({ length: totalDays }, (_, index) => {
+      const dayNum = index + 1;
+      return {
+        dayNumber: dayNum,
+        status: "unknown",
+        ariaLabel: `Day ${dayNum}`,
+      };
+    });
+  }
+
   const practicedSet = new Set(practicedDays);
   const indicators: LessonDayIndicator[] = [];
 
@@ -131,7 +146,7 @@ function buildDayIndicators(
     const isLessonCompleted = dayNum <= completedDays;
     const hasPractice = practicedSet.has(dayNum);
 
-    let status: LessonDayIndicatorStatus;
+    let status: LessonDayStatus;
     let ariaLabel: string;
     if (isLessonCompleted && hasPractice) {
       status = "completed-with-practice";
@@ -162,13 +177,25 @@ export function buildLessonDayViewModel(
   const courseProgress = createCourseProgress(input.currentDay, input.totalDays);
   const isCourseComplete = input.currentDay > courseProgress.totalDays;
   const activeDay = isCourseComplete ? null : Math.max(1, input.currentDay);
+  const sessionsStatus = input.sessionsStatus ?? "ready";
   const dayIndicators = buildDayIndicators(
     courseProgress.totalDays,
     courseProgress.completedDays,
     activeDay,
     input.practicedDays,
+    sessionsStatus,
   );
-  const dayStatus = dayIndicators[input.dayNumber - 1]?.status ?? "not-started";
+  const indicatorStatus = dayIndicators[input.dayNumber - 1]?.status;
+  const dayStatus: LessonDayStatus =
+    sessionsStatus === "ready"
+      ? indicatorStatus && indicatorStatus !== "unknown"
+        ? indicatorStatus
+        : "not-started"
+      : dayState === "completed"
+        ? "lesson-completed"
+        : dayState === "current"
+          ? "in-progress"
+          : "not-started";
 
   let continueCta: ContinueCtaModel | null = null;
   if (dayState === "completed") {

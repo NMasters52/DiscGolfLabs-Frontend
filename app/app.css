@@ -48,6 +48,7 @@
   /* Lesson Progress Report status tokens */
   --color-progress-in-progress: var(--progress-in-progress);
   --color-progress-in-progress-foreground: var(--progress-in-progress-foreground);
+  --color-progress-completed-foreground: var(--progress-completed-foreground);
 
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
@@ -104,6 +105,7 @@
 
     --progress-in-progress: #eab308;
     --progress-in-progress-foreground: #854d0e;
+    --progress-completed-foreground: #155e75;
 
     --destructive: #ef4444;
     --destructive-foreground: #ffffff;
@@ -153,6 +155,7 @@
 
     --progress-in-progress: #facc15;
     --progress-in-progress-foreground: #fde047;
+    --progress-completed-foreground: var(--primary);
 
     --destructive: #ef4444;
     --destructive-foreground: #f0f4f8;
@@ -306,4 +309,18 @@
   background-color: transparent;
   border: 1.5px solid rgba(240, 244, 248, 0.55);
   color: rgba(240, 244, 248, 0.78);
+}
+
+.progress-unknown {
+  background-color: var(--muted);
+  border: 1px solid var(--border);
+  /* #5d5d61 (not --muted-foreground #6e6e73): the muted token misses AA
+     (4.36:1) on the muted background; this stays visually muted at 5.64:1. */
+  color: #5d5d61;
+}
+
+.dark .progress-unknown {
+  background-color: var(--muted);
+  border: 1px solid var(--border);
+  color: rgba(240, 244, 248, 0.72);
 }
