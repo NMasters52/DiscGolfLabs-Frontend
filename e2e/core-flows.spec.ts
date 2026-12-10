@@ -84,7 +84,12 @@ test("paid user records a putting session that persists in progress and dashboar
   await page.getByRole("button", { name: "Start Putting Session", exact: true }).click();
   const overlay = page.locator('[data-slot="putting-overlay"]');
   await expect(overlay).toBeVisible();
-  const saved = page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/games/putting-course/session"));
+  // Five 2s station-transition beats (10s) plus 30 clicks can exceed the default
+  // 15s actionTimeout on CI runners, so allow headroom matching the 90s test timeout.
+  const saved = page.waitForResponse(
+    response => response.request().method() === "POST" && response.url().endsWith("/games/putting-course/session"),
+    { timeout: 60_000 },
+  );
   for (let putt = 0; putt < 30; putt++) {
     await overlay.getByRole("button", { name: "Make", exact: true }).click();
   }
