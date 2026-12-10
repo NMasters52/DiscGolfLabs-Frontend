@@ -324,3 +324,89 @@
   border: 1px solid var(--border);
   color: rgba(240, 244, 248, 0.72);
 }
+
+/* ===========================================================================
+   Putting Ladder Overlay — Distance completion visual cues
+   =========================================================================== */
+@keyframes cue-duo-pop {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.7;
+  }
+  55% {
+    transform: scale(1.09);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes cue-bubble-wave {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  45% {
+    transform: translateY(-7px) scale(1.12);
+  }
+}
+
+@keyframes cue-confetti-pop {
+  0% {
+    transform: translate(0, 0) scale(0.4);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--tx, 0px), var(--ty, -36px)) scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes cue-wobble {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(7px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+.cue-duo-pop {
+  animation: cue-duo-pop 650ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+
+.cue-bubble-wave {
+  animation: cue-bubble-wave 700ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+
+.cue-confetti-dot {
+  animation: cue-confetti-pop 1500ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cue-wobble {
+  animation: cue-wobble 650ms ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cue-duo-pop,
+  .cue-bubble-wave,
+  .cue-confetti-dot,
+  .cue-wobble {
+    animation: none;
+  }
+}
