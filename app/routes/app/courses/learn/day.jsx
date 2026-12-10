@@ -68,6 +68,7 @@ export default function LearnDay() {
     currentDay: enrollment.currentDay,
     courseSlug: slug,
     videoUrl: lesson.videoUrl,
+    practiceFocus: lesson.practiceFocus ?? lesson.focus ?? null,
     practicedDays: getPracticedDays(sessions, course._id),
     sessionsStatus,
   });
@@ -84,6 +85,7 @@ export default function LearnDay() {
           gameSlug={course.slug}
           courseId={course._id}
           dayNumber={day}
+          practiceFocus={viewModel.practiceFocus}
         />
       }
       progressSlot={

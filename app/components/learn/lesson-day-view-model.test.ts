@@ -196,3 +196,26 @@ test("media resolves isolated fixture with ascending timestamps within duration"
   assert.equal(withRealVideo.media.isTemporaryFixture, false);
   assert.equal(withRealVideo.media.videoUrl, "https://cdn.example.com/day-2.mp4");
 });
+
+test("practiceFocus uses lesson title and description and prefers backend-supplied focus when present", () => {
+  const day1 = build({
+    dayNumber: 1,
+    title: "Stance & Grip",
+    description: "Build a repeatable foundation.",
+  });
+  assert.deepEqual(day1.practiceFocus, {
+    label: "Stance & Grip",
+    cue: "Build a repeatable foundation.",
+  });
+
+  const backendFocus = build({
+    dayNumber: 1,
+    title: "Stance & Grip",
+    description: "Build a repeatable foundation.",
+    practiceFocus: "Full arm extension toward the pole.",
+  });
+  assert.deepEqual(backendFocus.practiceFocus, {
+    label: "Stance & Grip",
+    cue: "Full arm extension toward the pole.",
+  });
+});

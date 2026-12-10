@@ -258,20 +258,14 @@ export function LessonDayView({
         data-state="lesson-practice"
         className="flex flex-col gap-3"
       >
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <Target className="size-4 text-primary" aria-hidden="true" />
-            <h2
-              id="classroom-practice-heading"
-              className="text-lg font-semibold tracking-tight text-foreground"
-            >
-              Putting ladder
-            </h2>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Five putts per round. Make at least three and the basket steps
-            back 5ft, from 10ft up to 35ft.
-          </p>
+        <div className="flex items-center gap-2">
+          <Target className="size-4 text-primary" aria-hidden="true" />
+          <h2
+            id="classroom-practice-heading"
+            className="text-lg font-semibold tracking-tight text-foreground"
+          >
+            Putting ladder
+          </h2>
         </div>
 
         <div className="overflow-hidden rounded-xl border border-border bg-card">
@@ -396,8 +390,8 @@ export function LessonDayView({
             : "border-primary/30 bg-primary/5",
         )}
       >
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
             <CheckCircle2
               className={cn(
                 "mt-0.5 size-5 shrink-0",
@@ -407,7 +401,7 @@ export function LessonDayView({
               )}
               aria-hidden="true"
             />
-            <div className="flex flex-col gap-0.5">
+            <div className="flex min-w-0 flex-col gap-0.5">
               <p className="text-sm font-semibold text-foreground">
                 {viewModel.canComplete
                   ? `Finish Day ${viewModel.dayNumber} to unlock the next lesson.`
@@ -416,10 +410,10 @@ export function LessonDayView({
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             {viewModel.canComplete ? (
               <Button
-                className="min-h-11 sm:min-w-40"
+                className="min-h-11 lg:min-w-40"
                 onClick={onComplete}
                 disabled={isPending}
                 aria-busy={isPending || undefined}
@@ -430,7 +424,7 @@ export function LessonDayView({
             ) : (
               <Button
                 variant="outline"
-                className="min-h-11 sm:min-w-40"
+                className="min-h-11 lg:min-w-40"
                 disabled
                 data-state="completed"
               >

@@ -20,6 +20,11 @@ import {
 // @ts-expect-error Node's native type stripping requires the explicit extension.
 } from "./lesson-media-fixtures.ts";
 
+export interface LessonPracticeFocus {
+  label: string;
+  cue: string;
+}
+
 /** The canonical learn-day URL, shared by chips and the continue CTA. */
 export function learnDayHref(courseSlug: string, day: number): string {
   return `/app/courses/${courseSlug}/learn/day/${day}`;
@@ -91,6 +96,8 @@ export interface LessonDayViewModelInput {
   currentDay: number;
   courseSlug: string;
   videoUrl?: string | null;
+  /** Optional backend-supplied practice focus cue for this day. */
+  practiceFocus?: string | null;
   /** Day numbers with at least one recorded practice session for this course. */
   practicedDays?: ReadonlySet<number> | readonly number[];
   /** Fetch status of practice sessions; defaults to "ready" when omitted. */
@@ -119,6 +126,7 @@ export interface LessonDayViewModel {
   continueCta: ContinueCtaModel | null;
   progress: LessonCourseProgress;
   media: LessonMediaFixture;
+  practiceFocus: LessonPracticeFocus;
 }
 
 function buildDayIndicators(
@@ -236,5 +244,13 @@ export function buildLessonDayViewModel(
       input.dayNumber,
       input.videoUrl,
     ),
+    practiceFocus: {
+      label: input.title?.trim() || `Day ${input.dayNumber}`,
+      cue:
+        (typeof input.practiceFocus === "string" &&
+          input.practiceFocus.trim()) ||
+        input.description?.trim() ||
+        "",
+    },
   };
 }
