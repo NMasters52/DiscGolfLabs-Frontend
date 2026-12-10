@@ -81,15 +81,20 @@ test("paid user records a putting session that persists in progress and dashboar
   await expect(page.getByRole("heading", { name: /^Day 1:/ })).toBeVisible();
   const progressResponse = await initialProgress;
   const before = await progressResponse.json();
-  page.on("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Start Putting Session", exact: true }).click();
+  const overlay = page.locator('[data-slot="putting-overlay"]');
+  await expect(overlay).toBeVisible();
   const saved = page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/games/putting-course/session"));
   for (let putt = 0; putt < 30; putt++) {
-    await page.getByRole("button", { name: /Make/ }).click();
+    await overlay.getByRole("button", { name: "Make", exact: true }).click();
   }
   const response = await saved;
   expect(response.status()).toBe(201);
   const { id } = await response.json();
   expect(id).toBeTruthy();
+  await expect(overlay.locator('[data-slot="victory-screen"]')).toBeVisible();
+  await overlay.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(overlay).toBeHidden();
   // Session history lives on the Sessions page; the day page shows the
   // latest-session snapshot and links there. The persistence proof follows
   // the link and counts rows against the real API.

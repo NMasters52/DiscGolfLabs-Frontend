@@ -79,7 +79,7 @@ for (const width of [390, 1440]) {
       await page.getByRole("link", { name: "Review Day 1" }).click();
       await expect(page.getByRole("heading", { name: /^Day 1:/ })).toBeVisible();
       await page.reload();
-      await expect(page.getByRole("button", { name: /Make/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Start Putting Session", exact: true })).toBeVisible();
     });
 
     test("locked days cannot be opened by a paid account", async ({ page }, info) => {
@@ -106,7 +106,7 @@ for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto("/app/courses/putting-course/learn/day/1");
       await expect(page).toHaveURL(/\/courses\/putting-course$/);
-      await expect(page.getByRole("button", { name: /Make/ })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Start Putting Session", exact: true })).toHaveCount(0);
     });
   });
 }

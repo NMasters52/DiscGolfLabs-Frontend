@@ -287,7 +287,7 @@ test.describe("mobile bar persistence on course screens", () => {
     await expectAboveBar(page, page.getByRole("button", { name: "Complete Day", exact: true }));
   });
 
-  test("bar stays visible over the putting game (enrolled)", async (
+  test("launcher stays above bar and putting overlay covers full screen above bar (enrolled)", async (
     { page },
     testInfo,
   ) => {
@@ -299,15 +299,62 @@ test.describe("mobile bar persistence on course screens", () => {
     await openMobileWithTheme(page, COURSE_DAY_PATH, "light", INTERACTION_VIEWPORT);
     await settle(page);
 
-    // The putting game is a widget on the lesson day screen, not its own
-    // route: its distance header proves the game is on screen while the
-    // fixed bar holds its place above it, at rest and at the scroll bottom.
-    await expect(page.getByText("Current Distance:")).toBeVisible();
+    // At rest, the lesson page renders the launcher instead of inline controls,
+    // and the fixed bottom bar stays pinned below scrolled page content.
+    const launcher = page.getByRole("button", {
+      name: "Start Putting Session",
+      exact: true,
+    });
+    await expect(launcher).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Make$/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Miss$/ })).toHaveCount(0);
     await expectBarAtViewportBottom(page);
 
     await scrollToBottom(page);
-    // Miss is the last game control. Do not activate it during navigation QA.
-    await expectAboveBar(page, page.getByRole("button", { name: "❌ Miss", exact: true }));
+    await expectAboveBar(page, launcher);
+
+    // Launching opens a 100dvh full-screen overlay sitting above the bottom bar.
+    await launcher.click();
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toHaveAttribute("data-mode", "mobile");
+
+    const metrics = await overlay.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      const nav = document.querySelector('[data-slot="mobile-nav"]');
+      const navZ = nav ? Number.parseInt(getComputedStyle(nav).zIndex || "0", 10) : 0;
+      const overlayZ = Number.parseInt(style.zIndex || "0", 10);
+      return {
+        top: Math.round(rect.top),
+        left: Math.round(rect.left),
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+        overscrollBehaviorY: style.overscrollBehaviorY,
+        overlayZ,
+        navZ,
+      };
+    });
+    expect(metrics.top).toBe(0);
+    expect(metrics.left).toBe(0);
+    expect(metrics.width).toBe(INTERACTION_VIEWPORT.width);
+    expect(metrics.height).toBe(INTERACTION_VIEWPORT.height);
+    expect(metrics.overscrollBehaviorY).toBe("none");
+    expect(metrics.overlayZ).toBeGreaterThan(metrics.navZ);
+
+    const makeTouchAction = await overlay
+      .getByRole("button", { name: "Make", exact: true })
+      .evaluate((el) => getComputedStyle(el).touchAction);
+    expect(makeTouchAction).toBe("manipulation");
+
+    // Exit confirmation closes the overlay cleanly and restores launcher focus.
+    await overlay.getByRole("button", { name: "Exit", exact: true }).click();
+    const confirm = page.locator('[data-slot="exit-confirm-dialog"]');
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole("button", { name: "End session", exact: true }).click();
+    await expect(overlay).toBeHidden();
+    await expect(launcher).toBeFocused();
+    await expectBarAtViewportBottom(page);
   });
 
   test("unenrolled account leaves the shell for course screens", async ({
