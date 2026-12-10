@@ -8,7 +8,7 @@ export function useCreateGameSession(gameSlug) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (payload) => {
+    mutationFn: async (/** @type {{ courseId?: string }} */ payload) => {
       const token = await getToken();
       return createGameSession(gameSlug, payload, token);
     },
