@@ -16,7 +16,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 
-import { openWithTheme, settle } from "./helpers";
+import { openMobileWithTheme, openWithTheme, settle } from "./helpers";
 
 const DAY_1_PATH = "/app/courses/putting-course/learn/day/1";
 const DAY_2_PATH = "/app/courses/putting-course/learn/day/2";
@@ -184,15 +184,22 @@ test.describe("lesson day composition", () => {
       page.getByRole("button", { name: "Complete Day", exact: true }),
     ).toBeEnabled();
 
-    // Practice section: the ladder game with its make/miss controls.
+    // Practice section: launcher button, lesson focus block, and compact format (no 6-pill spam or header blurb).
+    const practiceSection = page.locator('[data-state="lesson-practice"]');
     await expect(
       page.getByRole("heading", { name: "Putting ladder" }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: /Make/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Miss/ })).toBeVisible();
+    await expect(practiceSection).not.toContainText("Five putts per round. Make at least three");
+    await expect(practiceSection.locator('[data-slot="session-focus"]')).toContainText("Day 1 Focus");
+    await expect(practiceSection.locator('[data-slot="session-format"]')).toContainText(
+      "5 Putts (Make 3+ to advance)",
+    );
+    await expect(practiceSection.locator('[data-slot="session-format"]')).toContainText("10ft – 35ft");
     await expect(
-      page.getByText("Current Distance:", { exact: true }),
+      page.getByRole("button", { name: "Start Putting Session", exact: true }),
     ).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Make$/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Miss$/ })).toHaveCount(0);
 
     // Progress report: completed days, current day + %, four-state indicators, Last Session strip + Next Focus, sessions link.
     const progressSection = page.locator('[data-state="lesson-progress"]');
@@ -267,21 +274,53 @@ test.describe("complete day", () => {
     await pinEnrollment(page, () => 6);
     await mockSessions(page);
     await openWithTheme(page, DAY_1_PATH, "light");
+    const launcher = page.getByRole("button", { name: "Start Putting Session", exact: true });
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+
+    await launcher.click();
+    await expect(overlay).toBeVisible();
     for (let putt = 0; putt < 7; putt++) {
-      await page.getByRole("button", { name: /Make/ }).click();
+      await overlay.getByRole("button", { name: "Make", exact: true }).click();
     }
-    await expect(page.getByTestId("current-distance-value")).toHaveText("15ft");
-    await expect(page.getByTestId("putts-remaining-value")).toHaveText("3");
+    await expect(overlay.getByTestId("current-distance-value")).toHaveText("15ft");
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("3");
+
+    // Sidebar stays interactive on desktop, and clicking a new day mid-round
+    // warns that progress will be lost before discarding and navigating.
     await page.locator('[data-state="nav-days"]').getByRole("link", { name: "Day 2 (completed)", exact: true }).click();
+    const navConfirm = page.locator('[data-slot="exit-confirm-dialog"]');
+    await expect(navConfirm).toBeVisible();
+    await expect(navConfirm).toHaveAttribute("data-confirm-mode", "navigate");
+    await expect(navConfirm).toContainText("Leave putting session?");
+    await navConfirm.getByRole("button", { name: "Keep putting", exact: true }).click();
+    await expect(navConfirm).toBeHidden();
+    await expect(page).toHaveURL(/\/day\/1$/);
+    await expect(overlay.getByTestId("current-distance-value")).toHaveText("15ft");
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("3");
+
+    await page.locator('[data-state="nav-days"]').getByRole("link", { name: "Day 2 (completed)", exact: true }).click();
+    await expect(navConfirm).toBeVisible();
+    await navConfirm.getByRole("button", { name: "Leave & discard", exact: true }).click();
     await expect(page).toHaveURL(/\/day\/2$/);
-    await expect(page.getByTestId("current-distance-value")).toHaveText("10ft");
-    await expect(page.getByTestId("putts-remaining-value")).toHaveText("5");
+    await expect(overlay).toBeHidden();
+    await launcher.click();
+    await expect(overlay.getByTestId("current-distance-value")).toHaveText("10ft");
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("5");
+
     await page.goBack();
     await expect(page).toHaveURL(/\/day\/1$/);
-    await expect(page.getByTestId("putts-remaining-value")).toHaveText("5");
-    await page.getByRole("button", { name: /Make/ }).click();
+    await expect(overlay).toBeHidden();
+    await launcher.click();
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("5");
+    await overlay.getByRole("button", { name: "Make", exact: true }).click();
+    await overlay.getByRole("button", { name: "Exit", exact: true }).click();
+    await page.locator('[data-slot="exit-confirm-dialog"]').getByRole("button", { name: "End session", exact: true }).click();
+    await expect(overlay).toBeHidden();
+
     await page.getByRole("link", { name: "Continue to Day 2", exact: true }).click();
-    await expect(page.getByTestId("putts-remaining-value")).toHaveText("5");
+    await expect(page).toHaveURL(/\/day\/2$/);
+    await launcher.click();
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("5");
 
     // Capture the save without changing the shared development account.
     const saves: { dayNumber: number; totalPutts: number; madeByDistance: Record<string, { made: number; attempted: number }> }[] = [];
@@ -289,11 +328,13 @@ test.describe("complete day", () => {
       saves.push(route.request().postDataJSON());
       return route.fulfill({ status: 201, json: { id: "day-switch-regression" } });
     });
-    page.on("dialog", dialog => dialog.accept());
     for (let putt = 0; putt < 30; putt++) {
-      await page.getByRole("button", { name: /Make/ }).click();
+      await overlay.getByRole("button", { name: "Make", exact: true }).click();
     }
     await expect.poll(() => saves.length).toBe(1);
+    await expect(overlay.locator('[data-slot="victory-screen"]')).toBeVisible();
+    await overlay.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(overlay).toBeHidden();
     expect(saves[0].dayNumber).toBe(2);
     expect(saves[0].totalPutts).toBe(30);
     expect(Object.values(saves[0].madeByDistance)).toEqual(
@@ -376,7 +417,7 @@ test.describe("complete day", () => {
     ).toHaveText("Day 2");
   });
 
-  test("Complete Day and Make operate from the keyboard", async ({ page }) => {
+  test("Complete Day and putting overlay operate end-to-end from the keyboard with focus trap and restore", async ({ page }) => {
     // Same interception as above: the Enter keypress must reach the same
     // mutation a click would.
     const completions: unknown[] = [];
@@ -400,13 +441,87 @@ test.describe("complete day", () => {
       .poll(() => completions, { message: "keyboard-activated completion" })
       .toHaveLength(1);
 
-    // One Make from the keyboard consumes a putt (5 → 4), proving the game
-    // control is keyboard-activatable without finishing the round.
-    const makeButton = page.getByRole("button", { name: /Make/ });
+    // Launch the overlay from the keyboard, verify Tab stays trapped inside
+    // while open, record a Make via Space, and exit via Escape + confirmation
+    // with focus returning to the launcher.
+    const launcher = page.getByRole("button", {
+      name: "Start Putting Session",
+      exact: true,
+    });
+    await launcher.focus();
+    await expect(launcher).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    await expect(overlay).toBeVisible();
+
+    for (let stop = 0; stop < 6; stop += 1) {
+      await page.keyboard.press("Tab");
+      const inside = await page.evaluate(() =>
+        Boolean(
+          document.activeElement?.closest('[data-slot="putting-overlay"]'),
+        ),
+      );
+      expect(inside, `Tab stop ${stop + 1} stays inside the open overlay`).toBe(
+        true,
+      );
+    }
+
+    const makeButton = overlay.getByRole("button", { name: "Make", exact: true });
     await makeButton.focus();
     await expect(makeButton).toBeFocused();
     await page.keyboard.press("Space");
-    await expect(page.getByTestId("putts-remaining-value")).toHaveText("4");
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("4");
+    await expect(overlay.locator('[data-slot="putting-live-status"]')).toContainText(
+      /Make at 10 feet.*4 putts remaining/i,
+    );
+
+    await page.keyboard.press("Escape");
+    const confirm = page.locator('[data-slot="exit-confirm-dialog"]');
+    await expect(confirm).toBeVisible();
+
+    // Canceling the exit confirm via "Keep putting" or Escape keeps focus
+    // inside the overlay rather than dropping to document.body.
+    await confirm.getByRole("button", { name: "Keep putting", exact: true }).click();
+    await expect(confirm).toBeHidden();
+    expect(
+      await page.evaluate(() =>
+        Boolean(
+          document.activeElement?.closest('[data-slot="putting-overlay"]'),
+        ),
+      ),
+      "focus returns inside overlay after clicking Keep putting",
+    ).toBe(true);
+    await page.keyboard.press("Tab");
+    expect(
+      await page.evaluate(() =>
+        Boolean(
+          document.activeElement?.closest('[data-slot="putting-overlay"]'),
+        ),
+      ),
+      "next Tab stays trapped inside overlay after Keep putting",
+    ).toBe(true);
+
+    await page.keyboard.press("Escape");
+    await expect(confirm).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(confirm).toBeHidden();
+    expect(
+      await page.evaluate(() =>
+        Boolean(
+          document.activeElement?.closest('[data-slot="putting-overlay"]'),
+        ),
+      ),
+      "focus returns inside overlay after dismissing confirm with Escape",
+    ).toBe(true);
+
+    await page.keyboard.press("Escape");
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole("button", { name: "End session", exact: true }).focus();
+    await page.keyboard.press("Enter");
+
+    await expect(overlay).toBeHidden();
+    await expect(launcher).toBeFocused();
   });
 });
 
@@ -573,9 +688,12 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     page: Page,
     pattern: readonly ("make" | "miss")[] = ["make", "make", "make", "make", "make"],
   ) {
-    // Putting Ladder only completes after clearing all 6 stations (10ft..35ft) with >= 3/5 makes.
-    const makeBtn = page.getByRole("button", { name: /Make/ });
-    const missBtn = page.getByRole("button", { name: /Miss/ });
+    // Launch the overlay and clear all 6 stations (10ft..35ft) with >= 3/5 makes.
+    await page.getByRole("button", { name: "Start Putting Session", exact: true }).click();
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    await expect(overlay).toBeVisible();
+    const makeBtn = overlay.getByRole("button", { name: "Make", exact: true });
+    const missBtn = overlay.getByRole("button", { name: "Miss", exact: true });
     for (let station = 0; station < 6; station++) {
       for (const action of pattern) {
         await (action === "make" ? makeBtn : missBtn).click();
@@ -652,6 +770,8 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     const empty = progress.locator('[data-state="empty"]');
     await expect(empty).toBeVisible();
     await expect(empty).toContainText("Day 3");
+    await expect(empty).toContainText(/start a putting session/i);
+    await expect(empty).not.toContainText(/the putting ladder above/i);
     await expect(progress.locator('[data-state="latest-session"]')).toHaveCount(0);
   });
 
@@ -752,7 +872,12 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
         // above fails, so the pending request can settle.
         resolvePost();
       }
-      const successBanner = page.locator('[data-state="save-success"]');
+      // Save transitions the overlay into the victory screen with the confirmed
+      // gradient pill while Progress Report updates live behind it.
+      const overlay = page.locator('[data-slot="putting-overlay"]');
+      const victoryScreen = overlay.locator('[data-slot="victory-screen"]');
+      await expect(victoryScreen).toBeVisible();
+      const successBanner = victoryScreen.locator('[data-state="save-success"]');
       await expect(successBanner).toBeVisible();
       await expect(successBanner).toContainText("Round saved · 18/30 (60%)");
       await expect(successBanner).toContainText("Progress report updated");
@@ -832,7 +957,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
       expect(pillStyles.bgImage).toContain("linear-gradient");
       expect(pillStyles.worst).toBeGreaterThanOrEqual(4.5);
 
-      // Progress report updates immediately; Day 1 stays yellow In Progress until Complete Day is clicked, and % stays 0%.
+      // Progress report updates immediately behind the overlay; Day 1 stays yellow In Progress until Complete Day is clicked, and % stays 0%.
       await expect(progress.locator('[data-state="latest-session"]')).toContainText("18/30(60%)");
       await expect(day1Bar).toHaveAttribute("data-status", "in-progress");
       await expect(day1Bar).toHaveAttribute("aria-label", "Day 1: In Progress, practice recorded");
@@ -843,10 +968,13 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
       await expect(progress).toContainText("0 of 5 days completed");
       await expect(progress.getByText(/Current day: Day 1/)).toHaveText("Current day: Day 1 · 0%");
 
-      // Instant replay: clicking Make clears the saved notice and starts round 2.
-      await page.getByRole("button", { name: /Make/ }).click();
+      // Instant replay: "Run It Back" clears the victory screen and starts round 2 inside the overlay.
+      await overlay.getByRole("button", { name: "Run It Back", exact: true }).click();
+      await expect(victoryScreen).toHaveCount(0);
       await expect(page.locator('[data-state="save-success"]')).toHaveCount(0);
-      await expect(page.getByTestId("putts-remaining-value")).toHaveText("4");
+      await expect(overlay.getByTestId("current-distance-value")).toHaveText("10ft");
+      await overlay.getByRole("button", { name: "Make", exact: true }).click();
+      await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("4");
     });
   }
 
@@ -931,7 +1059,10 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
 
     await completeLadderRound(page, ["make", "make", "make", "make", "miss"]);
 
-    await expect(page.locator('[data-state="save-success"]')).toContainText("Round saved · 24/30 (80%)");
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    await expect(overlay.locator('[data-state="save-success"]')).toContainText("Round saved · 24/30 (80%)");
+    await overlay.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(overlay).toBeHidden();
     await expect(page.locator('[data-state="latest-session"]')).toContainText("24/30(80%)");
     await expect(headerStatus).toHaveAttribute("data-status", "completed-with-practice");
     await expect(headerStatus).toHaveText("Completed with Practice");
@@ -992,10 +1123,18 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
       "Day 1: In Progress",
     );
 
-    // Retry save succeeds and updates everything cleanly.
+    // Retry save succeeds, shows the victory screen, and Done closes back to the launcher.
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    await expect(overlay).toBeVisible();
     await errorAlert.getByRole("button", { name: "Retry save" }).click();
     await expect(errorAlert).toHaveCount(0);
-    await expect(page.locator('[data-state="save-success"]')).toContainText("Round saved · 30/30 (100%)");
+    await expect(overlay.locator('[data-slot="victory-screen"]')).toBeVisible();
+    await expect(overlay.locator('[data-state="save-success"]')).toContainText("Round saved · 30/30 (100%)");
+    await overlay.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(overlay).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: "Start Putting Session", exact: true }),
+    ).toBeFocused();
     await expect(page.locator('[data-state="latest-session"]')).toContainText("30/30(100%)");
     // The retry must resubmit the SAME round for the SAME lesson: identical
     // payload to the failed attempt, still scoped to Day 1.
@@ -1010,10 +1149,381 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
       "aria-label",
       "Day 1: In Progress, practice recorded",
     );
-    await expect(page.getByTestId("putts-remaining-value")).toHaveText("5");
-    // "5" also shows on the completed board; only a fresh round resets the
-    // station back to 10ft, so pin that too.
-    await expect(page.getByTestId("current-distance-value")).toHaveText("10ft");
+    // Re-launching starts a fresh round at 10ft with 5 putts remaining.
+    await page.getByRole("button", { name: "Start Putting Session", exact: true }).click();
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("5");
+    await expect(overlay.getByTestId("current-distance-value")).toHaveText("10ft");
+  });
+
+  test("failed save allows discarding the round without another API write", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 1);
+    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+      route.fulfill({ json: [] }),
+    );
+    let attempts = 0;
+    await page.route("**/api/games/putting-course/session", async (route) => {
+      attempts += 1;
+      await route.fulfill({ status: 500, json: { error: "Temporary outage" } });
+    });
+
+    await openWithTheme(page, DAY_1_PATH, "light");
+    await completeLadderRound(page);
+
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    const errorAlert = overlay.locator('[data-state="save-error"]');
+    await expect(errorAlert).toBeVisible();
+    await errorAlert.getByRole("button", { name: "Discard round", exact: true }).click();
+
+    await expect(overlay).toBeHidden();
+    expect(attempts).toBe(1);
+    await expect(
+      page.getByRole("button", { name: "Start Putting Session", exact: true }),
+    ).toBeFocused();
+    await expect(page.locator('[data-state="lesson-progress"] [data-state="empty"]')).toBeVisible();
+  });
+
+  test("desktop overlay stays inside the content region, resizes with sidebar collapse/expand, and confirms mid-round exit", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 1);
+    await mockSessions(page);
+    const writes: unknown[] = [];
+    await page.route("**/api/games/putting-course/session", async (route) => {
+      writes.push(route.request().postDataJSON());
+      await route.fulfill({ status: 201, json: { id: "unexpected" } });
+    });
+
+    await openWithTheme(page, DAY_1_PATH, "light");
+
+    const launcher = page.getByRole("button", {
+      name: "Start Putting Session",
+      exact: true,
+    });
+    await launcher.click();
+
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toHaveAttribute("data-mode", "desktop");
+
+    // Top bar and sidebar remain uncovered and interactive.
+    const headerBox = await page.locator('[data-slot="sidebar-inset"] > header').first().boundingBox();
+    const sidebarBox = await page.locator('[data-slot="sidebar-container"]').boundingBox();
+    const expandedOverlayBox = await overlay.boundingBox();
+    expect(headerBox).not.toBeNull();
+    expect(sidebarBox).not.toBeNull();
+    expect(expandedOverlayBox).not.toBeNull();
+    expect(Math.round(expandedOverlayBox!.y)).toBeGreaterThanOrEqual(
+      Math.round(headerBox!.y + headerBox!.height),
+    );
+    expect(Math.round(expandedOverlayBox!.x)).toBeGreaterThanOrEqual(
+      Math.round(sidebarBox!.x + sidebarBox!.width),
+    );
+
+    // Collapsing the sidebar keeps the overlay open and widens it to fill the freed space.
+    const toggleSidebar = page.locator('[data-slot="sidebar-trigger"]');
+    await toggleSidebar.click();
+    await expect(overlay).toBeVisible();
+    await expect.poll(async () => {
+      const box = await overlay.boundingBox();
+      return box ? Math.round(box.width) : 0;
+    }).toBeGreaterThan(Math.round(expandedOverlayBox!.width) + 150);
+
+    // Expanding the sidebar narrows the overlay back in place.
+    await toggleSidebar.click();
+    await expect.poll(async () => {
+      const box = await overlay.boundingBox();
+      return box ? Math.round(box.width) : 0;
+    }).toBeCloseTo(Math.round(expandedOverlayBox!.width), -1);
+
+    // Record 2 makes mid-round and verify HUD readouts.
+    const makeBtn = overlay.getByRole("button", { name: "Make", exact: true });
+    await makeBtn.click();
+    await makeBtn.click();
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("3");
+    await expect(overlay.getByTestId("makes-needed-value")).toContainText("Make 1 putt to advance");
+    await expect(overlay.getByTestId("session-tally")).toContainText("Session: 2/2");
+
+    // Clicking Exit opens confirmation; cancelling keeps in-progress state intact.
+    await overlay.getByRole("button", { name: "Exit", exact: true }).click();
+    const confirm = page.locator('[data-slot="exit-confirm-dialog"]');
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText("End session?");
+    await confirm.getByRole("button", { name: "Keep putting", exact: true }).click();
+    await expect(confirm).toBeHidden();
+    await expect(overlay).toBeVisible();
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("3");
+
+    // Pressing Escape also opens confirmation; confirming discards with no partial write.
+    await page.keyboard.press("Escape");
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole("button", { name: "End session", exact: true }).click();
+    await expect(overlay).toBeHidden();
+    await expect(launcher).toBeFocused();
+    expect(writes).toHaveLength(0);
+  });
+
+  test("desktop sidebar navigation mid-round prompts before leaving for Dashboard or Sessions", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 3);
+    await mockSessions(page);
+    const writes: unknown[] = [];
+    await page.route("**/api/games/putting-course/session", async (route) => {
+      writes.push(route.request().postDataJSON());
+      await route.fulfill({ status: 201, json: { id: "unexpected" } });
+    });
+
+    await openWithTheme(page, DAY_1_PATH, "light");
+    const launcher = page.getByRole("button", {
+      name: "Start Putting Session",
+      exact: true,
+    });
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    const confirm = page.locator('[data-slot="exit-confirm-dialog"]');
+    const sidebarNav = page.locator('[data-slot="sidebar-container"]');
+
+    await launcher.click();
+    await expect(overlay).toBeVisible();
+    await overlay.getByRole("button", { name: "Make", exact: true }).click();
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("4");
+
+    // Clicking Dashboard mid-round opens the navigation-loss modal; cancelling keeps progress.
+    await sidebarNav.locator('[data-sidebar="menu-button"]', { hasText: "Dashboard" }).click();
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toHaveAttribute("data-confirm-mode", "navigate");
+    await expect(confirm).toContainText("Leave putting session?");
+    await expect(confirm).toContainText(/progress will be lost/i);
+    await confirm.getByRole("button", { name: "Keep putting", exact: true }).click();
+    await expect(confirm).toBeHidden();
+    await expect(page).toHaveURL(/\/day\/1$/);
+    await expect(overlay).toBeVisible();
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("4");
+
+    // Clicking Sessions mid-round prompts again; confirming discards and navigates there.
+    await sidebarNav.locator('[data-sidebar="menu-button"]', { hasText: "Sessions" }).click();
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toHaveAttribute("data-confirm-mode", "navigate");
+    await confirm.getByRole("button", { name: "Leave & discard", exact: true }).click();
+    await expect(page).toHaveURL(/\/app\/sessions$/);
+    await expect(overlay).toBeHidden();
+    expect(writes).toHaveLength(0);
+  });
+
+  test("desktop sidebar navigation during an in-flight save avoids discard language and lets the background save complete", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 1);
+    let savedSessions: unknown[] = [];
+    await page.route("**/api/games/putting-course/sessions*", (route) =>
+      route.fulfill({ json: savedSessions }),
+    );
+
+    let markSaveRequested!: () => void;
+    const saveRequested = new Promise<void>((resolve) => {
+      markSaveRequested = resolve;
+    });
+    let releaseSave!: () => void;
+    const saveReleased = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    await page.route("**/api/games/putting-course/session", async (route) => {
+      markSaveRequested();
+      await saveReleased;
+      savedSessions = [
+        {
+          id: "bg-save-1",
+          dayNumber: 1,
+          maxDistanceFt: 35,
+          durationSeconds: 45,
+          createdAt: "2026-10-08T12:00:00Z",
+          overall: { made: 30, attempted: 30, percentage: 100 },
+          distanceStats: Object.fromEntries(
+            [10, 15, 20, 25, 30, 35].map((d) => [
+              d,
+              { made: 5, attempted: 5, percentage: 100 },
+            ]),
+          ),
+        },
+      ];
+      await route.fulfill({ status: 201, json: { id: "bg-save-1" } });
+    });
+
+    await openWithTheme(page, DAY_1_PATH, "light");
+    await page.getByRole("button", { name: "Start Putting Session", exact: true }).click();
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    const confirm = page.locator('[data-slot="exit-confirm-dialog"]');
+    const sidebarNav = page.locator('[data-slot="sidebar-container"]');
+
+    for (let putt = 0; putt < 30; putt++) {
+      await overlay.getByRole("button", { name: "Make", exact: true }).click();
+    }
+    await saveRequested;
+    await expect(overlay.locator('[data-state="saving"]')).toBeVisible();
+
+    await sidebarNav.locator('[data-sidebar="menu-button"]', { hasText: "Sessions" }).click();
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText("Saving your round");
+    await expect(confirm).toContainText(/finishes in the background/i);
+    await expect(confirm.getByRole("button", { name: "Wait here", exact: true })).toBeVisible();
+    await expect(confirm.getByRole("button", { name: "Leave & discard", exact: true })).toHaveCount(0);
+
+    await confirm.getByRole("button", { name: "Leave page", exact: true }).click();
+    await expect(page).toHaveURL(/\/app\/sessions$/);
+    await expect(overlay).toBeHidden();
+
+    // Release the in-flight save after navigation; hook-level onSuccess invalidates
+    // the sessions query so the newly saved round appears on the Sessions page.
+    releaseSave();
+    await expect(page.getByText(/Overall:.*30\/30/).first()).toBeVisible();
+  });
+
+  test("resizing across the md breakpoint reflows the overlay without losing in-progress round state", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 1);
+    await mockSessions(page);
+    await openMobileWithTheme(page, DAY_1_PATH, "light", { width: 390, height: 844 });
+
+    await page.getByRole("button", { name: "Start Putting Session", exact: true }).click();
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toHaveAttribute("data-mode", "mobile");
+
+    const makeBtn = overlay.getByRole("button", { name: "Make", exact: true });
+    await makeBtn.click();
+    await makeBtn.click();
+    await makeBtn.click();
+    await expect(overlay.getByTestId("current-distance-value")).toHaveText("10ft");
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("2");
+    await expect(overlay.getByTestId("session-tally")).toContainText("Session: 3/3");
+
+    // Cross md to desktop: state survives intact and overlay reflows into desktop mode.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toHaveAttribute("data-mode", "desktop");
+    await expect(overlay.getByTestId("current-distance-value")).toHaveText("10ft");
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("2");
+    await expect(overlay.getByTestId("session-tally")).toContainText("Session: 3/3");
+
+    // Cross back below md to mobile: state still survives intact.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toHaveAttribute("data-mode", "mobile");
+    await expect(overlay.getByTestId("current-distance-value")).toHaveText("10ft");
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("2");
+    await expect(overlay.getByTestId("session-tally")).toContainText("Session: 3/3");
+  });
+
+  test("fifth putt visibly fills the fifth bubble before advancing to the next station", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 1);
+    await mockSessions(page);
+    await openWithTheme(page, DAY_1_PATH, "light");
+
+    await page.getByRole("button", { name: "Start Putting Session", exact: true }).click();
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    await expect(overlay).toBeVisible();
+
+    const makeBtn = overlay.getByRole("button", { name: "Make", exact: true });
+    const missBtn = overlay.getByRole("button", { name: "Miss", exact: true });
+    for (let i = 0; i < 4; i++) {
+      await makeBtn.click();
+    }
+    await expect(overlay.locator('[data-putt-slot="5"]')).toHaveAttribute(
+      "data-outcome",
+      "pending",
+    );
+
+    // 5th putt fills bubble 5 immediately while holding 10ft / 0 putts left
+    // and locking Make/Miss until the transition cue finishes.
+    await missBtn.click();
+    await expect(overlay.locator('[data-putt-slot="5"]')).toHaveAttribute(
+      "data-outcome",
+      "miss",
+    );
+    await expect(overlay.getByTestId("current-distance-value")).toHaveText("10ft");
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("0");
+    await expect(makeBtn).toBeDisabled();
+    await expect(missBtn).toBeDisabled();
+
+    // After the 2s beat, the board advances to 15ft with 5 fresh bubbles and re-enabled controls.
+    await expect(overlay.getByTestId("current-distance-value")).toHaveText("15ft");
+    await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("5");
+    await expect(makeBtn).toBeEnabled();
+    await expect(missBtn).toBeEnabled();
+    await expect(overlay.locator('[data-putt-slot="5"]')).toHaveAttribute(
+      "data-outcome",
+      "pending",
+    );
+  });
+
+  test("distance completion renders distinct repeat and advance cues without a prototype switcher", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 1);
+    await mockSessions(page);
+    await openWithTheme(page, DAY_1_PATH, "light");
+
+    await page.getByRole("button", { name: "Start Putting Session", exact: true }).click();
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    await expect(overlay).toBeVisible();
+    await expect(overlay.locator('[data-slot="cue-variant-switcher"]')).toHaveCount(0);
+
+    const makeBtn = overlay.getByRole("button", { name: "Make", exact: true });
+    const missBtn = overlay.getByRole("button", { name: "Miss", exact: true });
+    const cueBanner = overlay.locator('[data-slot="distance-cue-banner"]');
+
+    // Repeat round at 10ft (2/5).
+    for (const action of ["make", "make", "miss", "miss", "miss"] as const) {
+      await (action === "make" ? makeBtn : missBtn).click();
+    }
+    await expect(cueBanner).toBeVisible();
+    await expect(cueBanner).toHaveAttribute("data-cue-kind", "repeat");
+    await expect(cueBanner).toContainText("Run 10ft back");
+
+    // Advance from 10ft to 15ft (3/5) after buttons re-enable.
+    for (const action of ["make", "make", "make", "miss", "miss"] as const) {
+      await (action === "make" ? makeBtn : missBtn).click();
+    }
+    await expect(cueBanner).toBeVisible();
+    await expect(cueBanner).toHaveAttribute("data-cue-kind", "advance");
+    await expect(cueBanner).toContainText("Level up! 10ft → 15ft");
+  });
+
+  test("lesson completion and practice cards stay within bounds at 771x676 with expanded sidebar", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 6);
+    await mockSessions(page);
+    await page.setViewportSize({ width: 771, height: 676 });
+    await openWithTheme(page, DAY_1_PATH, "light");
+
+    for (const selector of [
+      '[data-state="lesson-practice"]',
+      '[data-state="lesson-completion"]',
+    ]) {
+      const section = page.locator(selector);
+      await expect(section).toBeVisible();
+      const sectionBox = await section.boundingBox();
+      expect(sectionBox).not.toBeNull();
+      const controls = section.locator("a, button");
+      const count = await controls.count();
+      expect(count).toBeGreaterThan(0);
+      for (let i = 0; i < count; i++) {
+        const box = await controls.nth(i).boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.x + box!.width).toBeLessThanOrEqual(
+          sectionBox!.x + sectionBox!.width + 1,
+        );
+      }
+    }
+
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(771);
   });
 
   test("defers practice claims until sessions load instead of flashing false no-practice state", async ({

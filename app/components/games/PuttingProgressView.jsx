@@ -50,8 +50,8 @@ export function PuttingProgressView({ gameSlug, courseId, dayNumber }) {
     return (
       <div className="flex flex-col gap-3" data-state="empty">
         <p className="text-sm text-muted-foreground">
-          No practice session recorded for Day {dayNumber} yet. Play a round of
-          the putting ladder above to log your baseline.
+          No practice session recorded for Day {dayNumber} yet. Start a putting
+          session to log your baseline.
         </p>
         <Link
           to={SESSIONS_HREF}

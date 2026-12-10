@@ -1,228 +1,461 @@
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Compass, Play } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useBlocker } from "react-router";
 
+import {
+  evaluateRoundOutcome,
+  MAX_DISTANCE,
+  MIN_DISTANCE,
+} from "../../game/puttingLadder/rules";
 import { usePuttingLadderGame } from "../../game/puttingLadder/usePuttingLadderGame";
-import { useCreateGameSession } from "../../queries/useCreateGameSession";
 import { Button } from "../ui/button";
+import { derivePuttingHudState } from "./putting-ladder-hud";
+import { PuttingLadderOverlay } from "./PuttingLadderOverlay";
+import { usePuttingSessionSave } from "./usePuttingSessionSave";
 
-function summarizePayload(payload) {
-  let made = 0;
-  let attempted = 0;
+const PUTTS_PER_ROUND = 5;
+const REQUIRED_MAKES = Math.ceil(PUTTS_PER_ROUND / 2);
+const ROUND_TRANSITION_MS = 2000;
 
-  for (const stats of Object.values(payload.madeByDistance ?? {})) {
-    made += stats.made ?? 0;
-    attempted += stats.attempted ?? 0;
+function triggerHaptic(pattern) {
+  if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") {
+    return;
   }
-
-  const percentage =
-    attempted > 0 ? Number(((made / attempted) * 100).toFixed(1)) : 0;
-
-  return { made, attempted, percentage };
+  try {
+    navigator.vibrate(pattern);
+  } catch {
+    // Ignore browsers that reject vibration without prior gesture permissions.
+  }
 }
 
 export function PuttingLadderGame({
   gameSlug = "putting-course",
   courseId,
   dayNumber,
+  practiceFocus,
 }) {
   const {
+    state,
     currentDistance,
-    puttsRemaining,
+    isPlaying,
+    isCompleted,
     make,
     miss,
+    reset,
+    getPayload,
+  } = usePuttingLadderGame({ puttsPerRound: PUTTS_PER_ROUND });
+
+  const [isOpen, setIsOpen] = useState(false);
+  const isOpenRef = useRef(false);
+  const isNavigatingAwayRef = useRef(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [roundPuttLog, setRoundPuttLog] = useState([]);
+  const [roundTransition, setRoundTransition] = useState(null);
+  const [completedSession, setCompletedSession] = useState(null);
+  const transitionTimerRef = useRef(null);
+  const [lastFeedback, setLastFeedback] = useState(null);
+  const [liveAnnouncement, setLiveAnnouncement] = useState("");
+  const feedbackSeqRef = useRef(0);
+  const launcherRef = useRef(null);
+
+  const clearRoundTransition = useCallback(() => {
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = null;
+    }
+    setRoundTransition(null);
+  }, []);
+
+  useEffect(() => () => clearRoundTransition(), [clearRoundTransition]);
+
+  const closeAndResetOverlay = useCallback(() => {
+    clearRoundTransition();
+    isOpenRef.current = false;
+    setShowExitConfirm(false);
+    setCompletedSession(null);
+    setIsOpen(false);
+    setRoundPuttLog([]);
+    setLastFeedback(null);
+    setLiveAnnouncement("");
+    reset();
+  }, [clearRoundTransition, reset]);
+
+  const handleSaveSuccess = useCallback(
+    (summary, payload) => {
+      clearRoundTransition();
+      setRoundPuttLog([]);
+      setLastFeedback(null);
+      setCompletedSession({
+        summary,
+        payload,
+        seq: ++feedbackSeqRef.current,
+      });
+      setLiveAnnouncement(
+        `Session complete! Round saved: ${summary.made} of ${summary.attempted}, ${summary.percentage} percent. Progress report updated.`,
+      );
+      triggerHaptic([30, 40, 30, 40, 70]);
+      // Reset the engine now so in-progress guards unblock immediately and
+      // "Run It Back" starts cleanly at 10ft.
+      reset();
+    },
+    [clearRoundTransition, reset],
+  );
+
+  const {
+    saveStatus,
+    saveError,
+    retrySave,
+    discardSave,
+    clearSavedNotice,
+  } = usePuttingSessionSave({
+    gameSlug,
+    courseId,
+    dayNumber,
     isCompleted,
     getPayload,
-    reset,
-  } = usePuttingLadderGame({ puttsPerRound: 5 });
+    onSaveSuccess: handleSaveSuccess,
+    onDiscard: closeAndResetOverlay,
+  });
 
-  const createSession = useCreateGameSession(gameSlug);
-  const [saveStatus, setSaveStatus] = useState("idle");
-  const [savedSummary, setSavedSummary] = useState(null);
-  const [saveError, setSaveError] = useState(null);
-  const submittedRef = useRef(false);
-  const pendingPayloadRef = useRef(null);
+  const hud = useMemo(() => derivePuttingHudState(state), [state]);
 
-  const submitSession = useCallback(
-    (payload) => {
-      setSaveStatus("saving");
+  const displayedDistance = roundTransition
+    ? roundTransition.distance
+    : currentDistance;
 
-      createSession.mutate(payload, {
-        onSuccess: () => {
-          pendingPayloadRef.current = null;
-          setSavedSummary(summarizePayload(payload));
-          setSaveStatus("saved");
-          reset();
-        },
-        onError: (err) => {
-          setSaveStatus("error");
-          setSaveError(err?.message || "Failed to save game session");
-        },
-      });
-    },
-    [createSession, reset],
+  const displayedPuttLog = roundTransition
+    ? roundTransition.puttLog
+    : roundPuttLog;
+
+  const displayedHud = useMemo(() => {
+    if (!roundTransition) return hud;
+    return {
+      ...hud,
+      puttsRemaining: 0,
+      stationSecured:
+        roundTransition.kind === "advance" ||
+        roundTransition.kind === "complete",
+      canStillAdvance: roundTransition.kind !== "repeat",
+      advanceGuidance: roundTransition.advanceGuidance,
+      stations: hud.stations.map((station) => ({
+        ...station,
+        status:
+          roundTransition.kind === "complete"
+            ? "cleared"
+            : station.distance < roundTransition.distance
+              ? "cleared"
+              : station.distance === roundTransition.distance
+                ? "current"
+                : "upcoming",
+      })),
+    };
+  }, [hud, roundTransition]);
+
+  const shouldBlockNavigation =
+    isOpen &&
+    (hud.hasRecordedPutts ||
+      saveStatus === "saving" ||
+      saveStatus === "error");
+
+  const blocker = useBlocker(
+    useCallback(
+      ({ currentLocation, nextLocation }) =>
+        shouldBlockNavigation &&
+        currentLocation.pathname !== nextLocation.pathname,
+      [shouldBlockNavigation],
+    ),
   );
 
   useEffect(() => {
-    if (!isCompleted) {
-      submittedRef.current = false;
-      return;
+    if (blocker.state === "blocked" && !shouldBlockNavigation) {
+      isNavigatingAwayRef.current = true;
+      blocker.proceed();
     }
+  }, [blocker, shouldBlockNavigation]);
 
-    if (submittedRef.current) {
-      return;
-    }
-
-    const basePayload = getPayload();
-    if (!basePayload) return;
-
-    const payload = {
-      ...basePayload,
-      courseId,
-      dayNumber,
-    };
-
-    submittedRef.current = true;
-    pendingPayloadRef.current = payload;
-    submitSession(payload);
-  }, [isCompleted, courseId, dayNumber, getPayload, submitSession]);
-
-  const recordPutt = (action) => {
-    if (saveStatus === "saved") {
-      setSaveStatus("idle");
-    }
-    action();
-  };
-
-  const handleDiscardAndRestart = () => {
-    pendingPayloadRef.current = null;
-    submittedRef.current = false;
-    setSaveStatus("idle");
+  const handleStartSession = () => {
+    clearRoundTransition();
+    clearSavedNotice();
     reset();
+    setCompletedSession(null);
+    setRoundPuttLog([]);
+    setLastFeedback(null);
+    setLiveAnnouncement(
+      `Putting Ladder started at ${MIN_DISTANCE} feet. ${PUTTS_PER_ROUND} putts remaining.`,
+    );
+    isNavigatingAwayRef.current = false;
+    setShowExitConfirm(false);
+    isOpenRef.current = true;
+    setIsOpen(true);
   };
 
-  const controlsDisabled =
-    saveStatus === "saving" || saveStatus === "error";
+  const handleRunItBack = () => {
+    clearRoundTransition();
+    clearSavedNotice();
+    reset();
+    setCompletedSession(null);
+    setRoundPuttLog([]);
+    setLastFeedback(null);
+    setLiveAnnouncement(
+      `New round started at ${MIN_DISTANCE} feet. ${PUTTS_PER_ROUND} putts remaining.`,
+    );
+  };
+
+  const handleDoneVictory = () => {
+    clearSavedNotice();
+    closeAndResetOverlay();
+  };
+
+  const recordPutt = (outcome) => {
+    if (
+      !isPlaying ||
+      completedSession !== null ||
+      roundTransition !== null ||
+      saveStatus === "saving" ||
+      saveStatus === "error"
+    ) {
+      return;
+    }
+
+    const nextTaken = state.puttsTakenInRound + 1;
+    const nextMakes =
+      outcome === "make" ? state.puttsMadeInRound + 1 : state.puttsMadeInRound;
+    const isRoundEnd = nextTaken === state.puttsPerRound;
+    const seq = ++feedbackSeqRef.current;
+
+    if (isRoundEnd) {
+      const completedLog = [
+        ...roundPuttLog.slice(0, state.puttsTakenInRound),
+        outcome,
+      ];
+      const { nextDistance, gameComplete } = evaluateRoundOutcome({
+        currentDistance: state.currentDistance,
+        makes: nextMakes,
+        puttsPerRound: state.puttsPerRound,
+      });
+
+      setRoundPuttLog([]);
+
+      let transitionKind;
+      let transitionGuidance;
+
+      if (gameComplete) {
+        transitionKind = "complete";
+        transitionGuidance = `${state.currentDistance}ft cleared — saving session…`;
+        triggerHaptic([25, 30, 25, 30, 50]);
+        setLastFeedback({
+          kind: "complete",
+          message: `${state.currentDistance}ft cleared! Saving session…`,
+          seq,
+        });
+        setLiveAnnouncement(
+          `${outcome === "make" ? "Make" : "Miss"}. Cleared ${state.currentDistance} feet. Session complete, saving round.`,
+        );
+      } else if (nextDistance > state.currentDistance) {
+        transitionKind = "advance";
+        transitionGuidance = `Cleared ${state.currentDistance}ft — stepping back to ${nextDistance}ft`;
+        triggerHaptic([20, 35, 35]);
+        setLastFeedback({
+          kind: "advance",
+          message: `Cleared ${state.currentDistance}ft! Step back to ${nextDistance}ft.`,
+          seq,
+        });
+        setLiveAnnouncement(
+          `${outcome === "make" ? "Make" : "Miss"}. Cleared ${state.currentDistance} feet. Advance to ${nextDistance} feet. ${state.puttsPerRound} putts remaining.`,
+        );
+      } else {
+        transitionKind = "repeat";
+        transitionGuidance = `${nextMakes}/${state.puttsPerRound} made — repeating ${state.currentDistance}ft`;
+        triggerHaptic([30, 40, 30]);
+        setLastFeedback({
+          kind: "repeat",
+          message: `${nextMakes}/${state.puttsPerRound} at ${state.currentDistance}ft — repeat station.`,
+          seq,
+        });
+        setLiveAnnouncement(
+          `${outcome === "make" ? "Make" : "Miss"}. ${nextMakes} of ${state.puttsPerRound} made. Repeat ${state.currentDistance} feet. ${state.puttsPerRound} putts remaining.`,
+        );
+      }
+
+      setRoundTransition({
+        distance: state.currentDistance,
+        puttLog: completedLog,
+        makes: nextMakes,
+        puttsPerRound: state.puttsPerRound,
+        kind: transitionKind,
+        nextDistance,
+        advanceGuidance: transitionGuidance,
+        seq,
+      });
+
+      if (!gameComplete) {
+        transitionTimerRef.current = window.setTimeout(() => {
+          transitionTimerRef.current = null;
+          setRoundTransition(null);
+        }, ROUND_TRANSITION_MS);
+      }
+    } else {
+      const remaining = state.puttsPerRound - nextTaken;
+      const requiredMakes = Math.ceil(state.puttsPerRound / 2);
+      const needed = Math.max(0, requiredMakes - nextMakes);
+
+      setRoundPuttLog((prev) => [
+        ...prev.slice(0, state.puttsTakenInRound),
+        outcome,
+      ]);
+
+      if (outcome === "make") {
+        triggerHaptic(15);
+        setLastFeedback({ kind: "make", message: "Make!", seq });
+      } else {
+        triggerHaptic(30);
+        setLastFeedback({ kind: "miss", message: "Miss", seq });
+      }
+
+      const needNote =
+        needed === 0
+          ? "Station secured."
+          : `${needed} more ${needed === 1 ? "make" : "makes"} needed.`;
+      setLiveAnnouncement(
+        `${outcome === "make" ? "Make" : "Miss"} at ${state.currentDistance} feet. ${remaining} ${remaining === 1 ? "putt" : "putts"} remaining. ${needNote}`,
+      );
+    }
+
+    if (outcome === "make") {
+      make();
+    } else {
+      miss();
+    }
+  };
+
+  const handleRequestExit = () => {
+    if (saveStatus === "saving") return;
+    setShowExitConfirm(true);
+  };
+
+  const handleCancelExit = () => {
+    setShowExitConfirm(false);
+    if (blocker.state === "blocked") {
+      blocker.reset();
+    }
+  };
+
+  const handleConfirmExit = () => {
+    if (blocker.state === "blocked") {
+      isNavigatingAwayRef.current = true;
+      if (saveStatus === "saving") {
+        closeAndResetOverlay();
+      } else {
+        discardSave();
+      }
+      blocker.proceed();
+      return;
+    }
+    discardSave();
+  };
+
+  const exitConfirmMode =
+    blocker.state === "blocked"
+      ? "navigate"
+      : showExitConfirm
+        ? "exit"
+        : null;
 
   return (
-    <div className="flex w-full flex-col items-center gap-5">
-      {saveStatus === "saving" && (
+    <div
+      data-slot="putting-launcher"
+      className="flex w-full flex-col gap-5"
+    >
+      {practiceFocus && (
         <div
-          role="status"
-          aria-live="polite"
-          data-state="saving"
-          className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/60 px-3.5 py-1.5 text-xs font-medium text-foreground"
+          data-slot="session-focus"
+          className="flex items-start gap-3 rounded-lg border border-primary/25 bg-primary/5 px-4 py-3.5 text-left"
         >
-          <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden="true" />
-          <span>Saving your round…</span>
-        </div>
-      )}
-
-      {saveStatus === "saved" && savedSummary && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-state="save-success"
-          className="flex w-full max-w-md flex-col items-center gap-1.5 text-center"
-        >
-          <div className="save-success-pill inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold shadow-sm">
-            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-            <span>
-              Round saved · {savedSummary.made}/{savedSummary.attempted} (
-              {savedSummary.percentage}%)
+          <Compass
+            className="mt-0.5 size-4 shrink-0 text-primary"
+            aria-hidden="true"
+          />
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+              {dayNumber !== undefined
+                ? `Day ${dayNumber} Focus`
+                : "Session Focus"}
             </span>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Progress report updated. Ready to run it back?
-          </p>
-        </div>
-      )}
-
-      {saveStatus === "error" && (
-        <div
-          role="alert"
-          data-state="save-error"
-          className="flex w-full max-w-md flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-left"
-        >
-          <div className="flex items-start gap-2.5">
-            <AlertCircle
-              className="mt-0.5 size-4 shrink-0 text-destructive"
-              aria-hidden="true"
-            />
-            <div className="flex flex-col gap-0.5">
-              <p className="text-xs font-semibold text-foreground">
-                Could not save this round
+            <p className="text-sm font-semibold text-foreground">
+              {practiceFocus.label}
+            </p>
+            {practiceFocus.cue && (
+              <p className="text-sm text-muted-foreground">
+                {practiceFocus.cue}
               </p>
-              <p className="text-xs text-muted-foreground">{saveError}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              className="h-9"
-              onClick={() => submitSession(pendingPayloadRef.current)}
-            >
-              Retry save
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-9"
-              onClick={handleDiscardAndRestart}
-            >
-              Start new round
-            </Button>
+            )}
           </div>
         </div>
       )}
 
-      {/* Readouts: label + value tiles, so the "Current Distance:" pin from
-          the mobile-nav spec stays findable as its own text. */}
-      <dl className="grid w-full max-w-sm grid-cols-2 gap-3">
-        <div className="rounded-lg border bg-muted/40 px-3 py-2.5 text-center">
-          <dt className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground">
-            Current Distance:
-          </dt>
-          <dd
-            className="mt-1 text-xl font-semibold tabular-nums text-foreground"
-            data-testid="current-distance-value"
-          >
-            {currentDistance}ft
-          </dd>
-        </div>
-        <div className="rounded-lg border bg-muted/40 px-3 py-2.5 text-center">
-          <dt className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground">
-            Putts Remaining:
-          </dt>
-          <dd
-            className="mt-1 text-xl font-semibold tabular-nums text-foreground"
-            data-testid="putts-remaining-value"
-          >
-            {puttsRemaining}
-          </dd>
-        </div>
-      </dl>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <dl
+          data-slot="session-format"
+          className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm"
+        >
+          <div className="flex flex-col">
+            <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+              Putters / station
+            </dt>
+            <dd className="font-semibold text-foreground">
+              {PUTTS_PER_ROUND} Putts (Make {REQUIRED_MAKES}+ to advance)
+            </dd>
+          </div>
+          <div className="flex flex-col">
+            <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+              Distance range
+            </dt>
+            <dd className="font-semibold tabular-nums text-foreground">
+              {MIN_DISTANCE}ft – {MAX_DISTANCE}ft
+            </dd>
+          </div>
+        </dl>
 
-      {/* Button copy carries the emoji: existing specs pin "❌ Miss" exact
-          names and /Make/ //Miss/ role lookups. */}
-      <div className="flex w-full max-w-sm gap-3">
         <Button
-          className="min-h-11 flex-1"
-          onClick={() => recordPutt(make)}
-          disabled={controlsDisabled}
+          ref={launcherRef}
+          type="button"
+          size="lg"
+          data-slot="start-putting-session"
+          onClick={handleStartSession}
+          className="min-h-12 w-full shrink-0 touch-manipulation gap-2 text-base font-semibold lg:w-auto lg:px-6"
         >
-          ✅ Make
-        </Button>
-        <Button
-          variant="destructive"
-          className="min-h-11 flex-1"
-          onClick={() => recordPutt(miss)}
-          disabled={controlsDisabled}
-        >
-          ❌ Miss
+          <Play className="size-4 fill-current" aria-hidden="true" />
+          <span>Start Putting Session</span>
         </Button>
       </div>
+
+      <PuttingLadderOverlay
+        open={isOpen}
+        isOpenRef={isOpenRef}
+        isNavigatingAwayRef={isNavigatingAwayRef}
+        launcherRef={launcherRef}
+        dayNumber={dayNumber}
+        currentDistance={displayedDistance}
+        puttsPerRound={PUTTS_PER_ROUND}
+        hud={displayedHud}
+        roundPuttLog={displayedPuttLog}
+        roundTransition={roundTransition}
+        completedSession={completedSession}
+        lastFeedback={lastFeedback}
+        liveAnnouncement={liveAnnouncement}
+        saveStatus={saveStatus}
+        saveError={saveError}
+        exitConfirmMode={exitConfirmMode}
+        onMake={() => recordPutt("make")}
+        onMiss={() => recordPutt("miss")}
+        onRequestExit={handleRequestExit}
+        onCancelExit={handleCancelExit}
+        onConfirmExit={handleConfirmExit}
+        onRetrySave={retrySave}
+        onDiscardFailedRound={discardSave}
+        onRunItBack={handleRunItBack}
+        onDoneVictory={handleDoneVictory}
+      />
     </div>
   );
 }
