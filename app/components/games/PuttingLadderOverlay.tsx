@@ -4,6 +4,7 @@ import {
   Loader2,
   LogOut,
   RotateCcw,
+  Undo2,
   X,
 } from "lucide-react";
 import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
@@ -25,7 +26,7 @@ import type { PuttOutcome, PuttingHudState } from "./putting-ladder-hud";
 import type { SaveStatus } from "./usePuttingSessionSave";
 
 export interface FeedbackBanner {
-  kind: "make" | "miss" | "advance" | "repeat" | "complete";
+  kind: "make" | "miss" | "advance" | "repeat" | "complete" | "undo";
   message: string;
   seq: number;
 }
@@ -51,6 +52,8 @@ interface PuttingLadderOverlayProps {
   exitConfirmMode: ExitConfirmMode;
   onMake: () => void;
   onMiss: () => void;
+  canUndo: boolean;
+  onUndo: () => void;
   onRequestExit: () => void;
   onCancelExit: () => void;
   onConfirmExit: () => void;
@@ -66,6 +69,7 @@ const FEEDBACK_STYLES: Record<FeedbackBanner["kind"], string> = {
   advance: "border-primary/40 bg-primary/15 text-foreground",
   repeat: "border-border bg-muted text-foreground",
   complete: "border-accent/40 bg-accent/15 text-foreground",
+  undo: "border-border bg-muted text-muted-foreground",
 };
 
 /**
@@ -100,6 +104,8 @@ export function PuttingLadderOverlay({
   exitConfirmMode,
   onMake,
   onMiss,
+  canUndo,
+  onUndo,
   onRequestExit,
   onCancelExit,
   onConfirmExit,
@@ -144,6 +150,31 @@ export function PuttingLadderOverlay({
   const isTransitioning = roundTransition !== null;
   const controlsDisabled = isSaving || isSaveError || isTransitioning;
   const showExitConfirm = exitConfirmMode !== null;
+
+  // Undo stays enabled during a non-completing round transition beat so a
+  // mis-tapped 5th putt can be fixed before the station changes.
+  useEffect(() => {
+    if (!open || !canUndo || showExitConfirm) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "z") return;
+      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) {
+        return;
+      }
+      if (
+        event.target instanceof HTMLElement &&
+        (event.target.isContentEditable ||
+          event.target.matches("input, textarea, select"))
+      ) {
+        return;
+      }
+      event.preventDefault();
+      onUndo();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, canUndo, showExitConfirm, onUndo]);
   const isNavigationConfirm = exitConfirmMode === "navigate";
   const isSavingNavigationConfirm = isNavigationConfirm && isSaving;
   const isTransitionAdvance =
@@ -266,27 +297,45 @@ export function PuttingLadderOverlay({
                 </p>
               </div>
 
-              <Button
-                ref={exitButtonRef}
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={isVictory ? onDoneVictory : onRequestExit}
-                disabled={isSaving}
-                className="min-h-11 shrink-0 touch-manipulation gap-1.5 px-3.5"
-              >
-                {isVictory ? (
-                  <>
-                    <X className="size-4" aria-hidden="true" />
-                    <span>Close</span>
-                  </>
-                ) : (
-                  <>
-                    <LogOut className="size-4" aria-hidden="true" />
-                    <span>Exit</span>
-                  </>
+              <div className="flex shrink-0 items-center gap-2">
+                {!isVictory && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-slot="undo-putt"
+                    onClick={onUndo}
+                    disabled={!canUndo}
+                    aria-label="Undo last putt"
+                    aria-keyshortcuts="Control+Z Meta+Z"
+                    className="min-h-11 shrink-0 cursor-pointer touch-manipulation gap-1.5 px-3 sm:px-3.5"
+                  >
+                    <Undo2 className="size-4" aria-hidden="true" />
+                    <span className="hidden sm:inline">Undo</span>
+                  </Button>
                 )}
-              </Button>
+                <Button
+                  ref={exitButtonRef}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={isVictory ? onDoneVictory : onRequestExit}
+                  disabled={isSaving}
+                  className="min-h-11 shrink-0 touch-manipulation gap-1.5 px-3.5"
+                >
+                  {isVictory ? (
+                    <>
+                      <X className="size-4" aria-hidden="true" />
+                      <span>Close</span>
+                    </>
+                  ) : (
+                    <>
+                      <LogOut className="size-4" aria-hidden="true" />
+                      <span>Exit</span>
+                    </>
+                  )}
+                </Button>
+              </div>
             </header>
 
             {/* Scrollable Play Area (stays centered on tall screens, scrolls safely on short landscape screens) */}
@@ -637,7 +686,7 @@ export function PuttingLadderOverlay({
                       ? "This completed round has not been saved yet. Ending the session will discard it without saving."
                       : hud.hasRecordedPutts
                         ? "Your progress in this round will be discarded and will not be saved."
-                        : "Leave this putting session and return to the lesson?"}
+                        : "Leave this putting session?"}
               </AlertDialog.Description>
             </div>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

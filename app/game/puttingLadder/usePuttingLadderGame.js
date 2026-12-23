@@ -7,6 +7,8 @@ import {
   onMiss,
   endRound,
   buildGameSessionPayload,
+  canUndoPutt,
+  undoPutt,
 } from "./state";
 
 export function usePuttingLadderGame({ puttsPerRound }) {
@@ -40,6 +42,10 @@ export function usePuttingLadderGame({ puttsPerRound }) {
     });
   }, []);
 
+  const undo = useCallback(() => {
+    setState((prev) => undoPutt(prev));
+  }, []);
+
   const reset = useCallback(() => {
     setState(createInitialState(puttsPerRound));
   }, [puttsPerRound]);
@@ -55,6 +61,7 @@ export function usePuttingLadderGame({ puttsPerRound }) {
     // actions
     make,
     miss,
+    undo,
     reset,
 
     // helpers
@@ -64,6 +71,9 @@ export function usePuttingLadderGame({ puttsPerRound }) {
     puttsRemaining: state.puttsPerRound - state.puttsTakenInRound,
     puttsMadeInRound: state.puttsMadeInRound,
     madeByDistance: state.madeByDistance,
+    roundOutcomes: state.roundOutcomes,
+    canUndo: canUndoPutt(state),
+    lastUndoable: state.history[state.history.length - 1] ?? null,
 
     getPayload,
   };
