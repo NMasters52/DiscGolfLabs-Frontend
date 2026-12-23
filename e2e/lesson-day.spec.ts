@@ -1493,6 +1493,158 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     await expect(cueBanner).toContainText("Level up! 10ft → 15ft");
   });
 
+  test("undo reverts putts mid-round, during the transition beat, across stations, and back to empty", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 1);
+    await mockSessions(page);
+    await openWithTheme(page, DAY_1_PATH, "light");
+
+    await page.getByRole("button", { name: "Start Putting Session", exact: true }).click();
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    await expect(overlay).toBeVisible();
+
+    const makeBtn = overlay.getByRole("button", { name: "Make", exact: true });
+    const missBtn = overlay.getByRole("button", { name: "Miss", exact: true });
+    const undoBtn = overlay.getByRole("button", { name: "Undo last putt", exact: true });
+    const remaining = overlay.getByTestId("putts-remaining-value");
+    const distance = overlay.getByTestId("current-distance-value");
+    const tally = overlay.getByTestId("session-tally");
+    const station10 = overlay.locator('[data-station="10"]');
+    const feedback = overlay.locator('[data-slot="putt-feedback"]');
+    const slot = (n: number) => overlay.locator(`[data-putt-slot="${n}"]`);
+
+    await expect(undoBtn).toBeDisabled();
+
+    // Mid-round: Make, Miss, then undo the Miss.
+    await makeBtn.click();
+    await missBtn.click();
+    await expect(tally).toContainText("Session: 1/2");
+    await undoBtn.click();
+    await expect(slot(2)).toHaveAttribute("data-outcome", "pending");
+    await expect(slot(1)).toHaveAttribute("data-outcome", "make");
+    await expect(remaining).toHaveText("4");
+    await expect(tally).toContainText("Session: 1/1");
+    await expect(feedback).toHaveAttribute("data-feedback-kind", "undo");
+    await expect(feedback).toHaveText("Undid miss");
+    await expect(overlay.getByTestId("makes-needed-value")).toContainText("Make 2 putts to advance");
+
+    // Finish 10ft (4 makes + 1 miss) and undo during the 2s transition beat.
+    for (let i = 0; i < 3; i++) await makeBtn.click();
+    await missBtn.click();
+    await expect(overlay.locator('[data-slot="distance-cue-banner"]')).toBeVisible();
+    await undoBtn.click();
+    await expect(overlay.locator('[data-slot="distance-cue-banner"]')).toBeHidden();
+    await expect(distance).toHaveText("10ft");
+    await expect(remaining).toHaveText("1");
+    await expect(slot(4)).toHaveAttribute("data-outcome", "make");
+    await expect(slot(5)).toHaveAttribute("data-outcome", "pending");
+    await expect(makeBtn).toBeEnabled();
+    // The cancelled transition never advances the board.
+    await page.waitForTimeout(2300);
+    await expect(distance).toHaveText("10ft");
+
+    // Advance to 15ft, let the beat finish, then undo across the station boundary.
+    await makeBtn.click();
+    await expect(distance).toHaveText("15ft");
+    await expect(remaining).toHaveText("5");
+    await undoBtn.click();
+    await expect(distance).toHaveText("10ft");
+    await expect(remaining).toHaveText("1");
+    for (let n = 1; n <= 4; n++) {
+      await expect(slot(n)).toHaveAttribute("data-outcome", "make");
+    }
+    await expect(station10).toContainText("4/4");
+
+    // Undo everything: 10ft returns to an empty tile and Undo disables.
+    for (let i = 0; i < 4; i++) await undoBtn.click();
+    await expect(station10).toContainText("—");
+    await expect(tally).toHaveText("Session: 0/0");
+    await expect(undoBtn).toBeDisabled();
+
+    // Exit still confirms at 0 putts (with non-discard copy) even after undoing every putt.
+    await overlay.getByRole("button", { name: "Exit", exact: true }).click();
+    const exitConfirm = page.locator('[data-slot="exit-confirm-dialog"]');
+    await expect(exitConfirm).toBeVisible();
+    await expect(exitConfirm).toContainText("End session?");
+    await expect(exitConfirm).toContainText("Leave this putting session?");
+    await exitConfirm.getByRole("button", { name: "Keep putting", exact: true }).click();
+    await expect(exitConfirm).toBeHidden();
+    await expect(overlay).toBeVisible();
+
+    // With no recorded putts, the mid-round navigation blocker no longer prompts.
+    await page
+      .locator('[data-slot="sidebar-container"] [data-sidebar="menu-button"]', { hasText: "Dashboard" })
+      .click();
+    await expect(page.locator('[data-slot="exit-confirm-dialog"]')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/app\/dashboard/);
+  });
+
+  test("Ctrl+Z undoes the last putt but not while the exit confirmation is open", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 1);
+    await mockSessions(page);
+    await openWithTheme(page, DAY_1_PATH, "light");
+
+    await page.getByRole("button", { name: "Start Putting Session", exact: true }).click();
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    const makeBtn = overlay.getByRole("button", { name: "Make", exact: true });
+    const remaining = overlay.getByTestId("putts-remaining-value");
+
+    await makeBtn.click();
+    await makeBtn.click();
+    await expect(remaining).toHaveText("3");
+
+    await page.keyboard.press("Control+Shift+Z");
+    await expect(remaining).toHaveText("3");
+    await page.keyboard.press("Control+Z");
+    await expect(remaining).toHaveText("4");
+
+    await overlay.getByRole("button", { name: "Exit", exact: true }).click();
+    const confirm = page.locator('[data-slot="exit-confirm-dialog"]');
+    await expect(confirm).toBeVisible();
+    await page.keyboard.press("Control+Z");
+    await page.keyboard.press("Meta+Z");
+    await confirm.getByRole("button", { name: "Keep putting", exact: true }).click();
+    await expect(confirm).toBeHidden();
+    await expect(remaining).toHaveText("4");
+
+    await page.keyboard.press("Meta+Z");
+    await expect(remaining).toHaveText("5");
+  });
+
+  test("undo is unavailable once 35ft completes, through save error and the Victory Screen", async ({
+    page,
+  }) => {
+    await pinEnrollment(page, () => 1);
+    await mockSessions(page);
+    let failNext = true;
+    await page.route("**/api/games/putting-course/session", async (route) => {
+      if (failNext) {
+        failNext = false;
+        await route.fulfill({ status: 500, json: { error: "Temporary outage" } });
+        return;
+      }
+      await route.fulfill({ status: 201, json: { id: "session-undo" } });
+    });
+
+    await openWithTheme(page, DAY_1_PATH, "light");
+    await completeLadderRound(page);
+
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    const undoBtn = overlay.getByRole("button", { name: "Undo last putt", exact: true });
+    const errorAlert = overlay.locator('[data-state="save-error"]');
+    await expect(errorAlert).toBeVisible();
+    await expect(undoBtn).toBeDisabled();
+    await page.keyboard.press("Control+Z");
+    await expect(errorAlert).toBeVisible();
+
+    await errorAlert.getByRole("button", { name: /retry/i }).click();
+    await expect(overlay.getByTestId("session-tally")).toContainText("Final:");
+    await expect(undoBtn).toHaveCount(0);
+  });
+
   test("lesson completion and practice cards stay within bounds at 771x676 with expanded sidebar", async ({
     page,
   }) => {
