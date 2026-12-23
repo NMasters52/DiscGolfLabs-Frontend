@@ -41,7 +41,11 @@ export function PuttingLadderGame({
     isCompleted,
     make,
     miss,
+    undo,
     reset,
+    canUndo,
+    lastUndoable,
+    roundOutcomes,
     getPayload,
   } = usePuttingLadderGame({ puttsPerRound: PUTTS_PER_ROUND });
 
@@ -49,7 +53,6 @@ export function PuttingLadderGame({
   const isOpenRef = useRef(false);
   const isNavigatingAwayRef = useRef(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
-  const [roundPuttLog, setRoundPuttLog] = useState([]);
   const [roundTransition, setRoundTransition] = useState(null);
   const [completedSession, setCompletedSession] = useState(null);
   const transitionTimerRef = useRef(null);
@@ -74,7 +77,6 @@ export function PuttingLadderGame({
     setShowExitConfirm(false);
     setCompletedSession(null);
     setIsOpen(false);
-    setRoundPuttLog([]);
     setLastFeedback(null);
     setLiveAnnouncement("");
     reset();
@@ -83,7 +85,6 @@ export function PuttingLadderGame({
   const handleSaveSuccess = useCallback(
     (summary, payload) => {
       clearRoundTransition();
-      setRoundPuttLog([]);
       setLastFeedback(null);
       setCompletedSession({
         summary,
@@ -125,7 +126,7 @@ export function PuttingLadderGame({
 
   const displayedPuttLog = roundTransition
     ? roundTransition.puttLog
-    : roundPuttLog;
+    : roundOutcomes;
 
   const displayedHud = useMemo(() => {
     if (!roundTransition) return hud;
@@ -178,7 +179,6 @@ export function PuttingLadderGame({
     clearSavedNotice();
     reset();
     setCompletedSession(null);
-    setRoundPuttLog([]);
     setLastFeedback(null);
     setLiveAnnouncement(
       `Putting Ladder started at ${MIN_DISTANCE} feet. ${PUTTS_PER_ROUND} putts remaining.`,
@@ -194,7 +194,6 @@ export function PuttingLadderGame({
     clearSavedNotice();
     reset();
     setCompletedSession(null);
-    setRoundPuttLog([]);
     setLastFeedback(null);
     setLiveAnnouncement(
       `New round started at ${MIN_DISTANCE} feet. ${PUTTS_PER_ROUND} putts remaining.`,
@@ -224,17 +223,12 @@ export function PuttingLadderGame({
     const seq = ++feedbackSeqRef.current;
 
     if (isRoundEnd) {
-      const completedLog = [
-        ...roundPuttLog.slice(0, state.puttsTakenInRound),
-        outcome,
-      ];
+      const completedLog = [...roundOutcomes, outcome];
       const { nextDistance, gameComplete } = evaluateRoundOutcome({
         currentDistance: state.currentDistance,
         makes: nextMakes,
         puttsPerRound: state.puttsPerRound,
       });
-
-      setRoundPuttLog([]);
 
       let transitionKind;
       let transitionGuidance;
@@ -299,11 +293,6 @@ export function PuttingLadderGame({
       const requiredMakes = Math.ceil(state.puttsPerRound / 2);
       const needed = Math.max(0, requiredMakes - nextMakes);
 
-      setRoundPuttLog((prev) => [
-        ...prev.slice(0, state.puttsTakenInRound),
-        outcome,
-      ]);
-
       if (outcome === "make") {
         triggerHaptic(15);
         setLastFeedback({ kind: "make", message: "Make!", seq });
@@ -326,6 +315,25 @@ export function PuttingLadderGame({
     } else {
       miss();
     }
+  };
+
+  const handleUndo = () => {
+    if (!canUndo) return;
+
+    const { snapshot, outcome } = lastUndoable;
+    const remaining = state.puttsPerRound - snapshot.puttsTakenInRound;
+
+    clearRoundTransition();
+    triggerHaptic(10);
+    setLastFeedback({
+      kind: "undo",
+      message: `Undid ${outcome}`,
+      seq: ++feedbackSeqRef.current,
+    });
+    setLiveAnnouncement(
+      `Undid ${outcome} at ${snapshot.currentDistance} feet. ${remaining} ${remaining === 1 ? "putt" : "putts"} remaining.`,
+    );
+    undo();
   };
 
   const handleRequestExit = () => {
@@ -448,6 +456,8 @@ export function PuttingLadderGame({
         exitConfirmMode={exitConfirmMode}
         onMake={() => recordPutt("make")}
         onMiss={() => recordPutt("miss")}
+        canUndo={canUndo}
+        onUndo={handleUndo}
         onRequestExit={handleRequestExit}
         onCancelExit={handleCancelExit}
         onConfirmExit={handleConfirmExit}
