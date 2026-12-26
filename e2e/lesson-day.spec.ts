@@ -1184,6 +1184,180 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     await expect(page.locator('[data-state="lesson-progress"] [data-state="empty"]')).toBeVisible();
   });
 
+  test("finishing a round while offline surfaces recovery controls and saves the identical payload on reconnect", async ({
+    page,
+    context,
+  }) => {
+    await pinEnrollment(page, () => 1);
+    const sessions: ReturnType<typeof makeSession>[] = [];
+    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+      route.fulfill({ json: sessions }),
+    );
+
+    const bodies: Array<{
+      totalPutts: number;
+      maxDistanceFt: number;
+      dayNumber: number;
+      madeByDistance: Record<string, { made: number; attempted: number }>;
+    }> = [];
+
+    await openWithTheme(page, DAY_1_PATH, "light");
+    await page.getByRole("button", { name: "Start Putting Session", exact: true }).click();
+    const overlay = page.locator('[data-slot="putting-overlay"]');
+    await expect(overlay).toBeVisible();
+
+    const makeBtn = overlay.getByRole("button", { name: "Make", exact: true });
+    const missBtn = overlay.getByRole("button", { name: "Miss", exact: true });
+    const pattern = ["make", "make", "make", "make", "miss"] as const;
+
+    // Complete 10ft–30ft and 4 of 5 putts at 35ft before losing connectivity.
+    for (let station = 0; station < 5; station++) {
+      for (const action of pattern) {
+        await (action === "make" ? makeBtn : missBtn).click();
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      await makeBtn.click();
+    }
+
+    const errorAlert = overlay.locator('[data-state="save-error"]');
+    try {
+      await context.setOffline(true);
+      expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+
+      // Final putt completes 35ft while offline -> must fail fast into recovery UI,
+      // never hang on "Saving your round…".
+      await missBtn.click();
+      await expect(errorAlert).toBeVisible();
+      await expect(overlay.locator('[data-state="saving"]')).toHaveCount(0);
+      await expect(overlay.getByTestId("makes-needed-value")).toHaveText(
+        "35ft cleared — save failed",
+      );
+      await expect(errorAlert).toContainText("Could not save this round");
+      await expect(errorAlert).toContainText(/offline/i);
+      await expect(
+        errorAlert.getByRole("button", { name: "Retry save", exact: true }),
+      ).toBeVisible();
+      await expect(
+        errorAlert.getByRole("button", { name: "Discard round", exact: true }),
+      ).toBeVisible();
+
+      // Retrying while still offline fails fast again and keeps the pending round intact.
+      await errorAlert.getByRole("button", { name: "Retry save", exact: true }).click();
+      await expect(errorAlert).toBeVisible();
+      await expect(overlay.locator('[data-state="saving"]')).toHaveCount(0);
+    } finally {
+      await context.setOffline(false);
+    }
+
+    // Reconnect and verify Retry save submits the exact completed payload.
+    await page.route("**/api/games/putting-course/session", async (route) => {
+      const body = route.request().postDataJSON() as {
+        totalPutts: number;
+        maxDistanceFt: number;
+        dayNumber: number;
+        madeByDistance: Record<string, { made: number; attempted: number }>;
+      };
+      bodies.push(body);
+      const madeByDist: Record<number, number> = {};
+      for (const [k, v] of Object.entries(body.madeByDistance)) {
+        madeByDist[Number(k)] = v.made;
+      }
+      sessions.push(
+        makeSession("offline-recovered", body.dayNumber, madeByDist, "2026-12-23T14:00:00Z"),
+      );
+      await route.fulfill({ status: 201, json: { id: "offline-recovered" } });
+    });
+
+    await errorAlert.getByRole("button", { name: "Retry save", exact: true }).click();
+    await expect(errorAlert).toHaveCount(0);
+    await expect(overlay.locator('[data-slot="victory-screen"]')).toBeVisible();
+    await expect(overlay.locator('[data-state="save-success"]')).toContainText(
+      "Round saved · 24/30 (80%)",
+    );
+
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0].totalPutts).toBe(30);
+    expect(bodies[0].maxDistanceFt).toBe(35);
+    expect(bodies[0].dayNumber).toBe(1);
+    expect(bodies[0].madeByDistance).toEqual({
+      "10": { made: 4, attempted: 5 },
+      "15": { made: 4, attempted: 5 },
+      "20": { made: 4, attempted: 5 },
+      "25": { made: 4, attempted: 5 },
+      "30": { made: 4, attempted: 5 },
+      "35": { made: 4, attempted: 5 },
+    });
+
+    await overlay.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(overlay).toBeHidden();
+    await expect(page.locator('[data-state="latest-session"]')).toContainText("24/30(80%)");
+  });
+
+  test("stalled save request times out cleanly into the retry/discard recovery state", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await pinEnrollment(page, () => 1);
+    const sessions: ReturnType<typeof makeSession>[] = [];
+    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+      route.fulfill({ json: sessions }),
+    );
+
+    let attempts = 0;
+    const bodies: Array<{
+      dayNumber: number;
+      madeByDistance: Record<string, { made: number; attempted: number }>;
+    }> = [];
+    let releaseStalled!: () => void;
+    const stalledGate = new Promise<void>((resolve) => {
+      releaseStalled = resolve;
+    });
+
+    await page.route("**/api/games/putting-course/session", async (route) => {
+      attempts += 1;
+      const body = route.request().postDataJSON() as {
+        dayNumber: number;
+        madeByDistance: Record<string, { made: number; attempted: number }>;
+      };
+      bodies.push(body);
+      if (attempts === 1) {
+        // Hold the first request open until the client AbortSignal.timeout fires.
+        await stalledGate;
+        await route.abort("timedout").catch(() => {});
+        return;
+      }
+      const madeByDist: Record<number, number> = {};
+      for (const [k, v] of Object.entries(body.madeByDistance)) {
+        madeByDist[Number(k)] = v.made;
+      }
+      sessions.push(
+        makeSession("timeout-recovered", body.dayNumber, madeByDist, "2026-12-23T14:05:00Z"),
+      );
+      await route.fulfill({ status: 201, json: { id: "timeout-recovered" } });
+    });
+
+    try {
+      await openWithTheme(page, DAY_1_PATH, "light");
+      await completeLadderRound(page);
+
+      const overlay = page.locator('[data-slot="putting-overlay"]');
+      const errorAlert = overlay.locator('[data-state="save-error"]');
+
+      await expect(overlay.locator('[data-state="saving"]')).toBeVisible();
+      await expect(errorAlert).toBeVisible({ timeout: 25_000 });
+      await expect(errorAlert).toContainText(/timed out/i);
+
+      await errorAlert.getByRole("button", { name: "Retry save", exact: true }).click();
+      await expect(errorAlert).toHaveCount(0);
+      await expect(overlay.locator('[data-slot="victory-screen"]')).toBeVisible();
+      expect(bodies).toHaveLength(2);
+      expect(bodies[1]).toEqual(bodies[0]);
+    } finally {
+      releaseStalled();
+    }
+  });
+
   test("desktop overlay stays inside the content region, resizes with sidebar collapse/expand, and confirms mid-round exit", async ({
     page,
   }) => {
