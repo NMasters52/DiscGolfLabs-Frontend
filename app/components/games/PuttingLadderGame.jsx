@@ -130,6 +130,10 @@ export function PuttingLadderGame({
 
   const displayedHud = useMemo(() => {
     if (!roundTransition) return hud;
+    const advanceGuidance =
+      roundTransition.kind === "complete" && saveStatus === "error"
+        ? `${roundTransition.distance}ft cleared — save failed`
+        : roundTransition.advanceGuidance;
     return {
       ...hud,
       puttsRemaining: 0,
@@ -137,7 +141,7 @@ export function PuttingLadderGame({
         roundTransition.kind === "advance" ||
         roundTransition.kind === "complete",
       canStillAdvance: roundTransition.kind !== "repeat",
-      advanceGuidance: roundTransition.advanceGuidance,
+      advanceGuidance,
       stations: hud.stations.map((station) => ({
         ...station,
         status:
@@ -150,7 +154,7 @@ export function PuttingLadderGame({
                 : "upcoming",
       })),
     };
-  }, [hud, roundTransition]);
+  }, [hud, roundTransition, saveStatus]);
 
   const shouldBlockNavigation =
     isOpen &&
