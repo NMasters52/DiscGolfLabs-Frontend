@@ -43,9 +43,12 @@ export function buildCreateGameSessionMutationOptions({
       const token = await getTokenWithTimeout(getToken);
       return saveSession(gameSlug, payload, token);
     },
-    onSuccess: (_, variables) => {
+    onSuccess: () => {
+      // Prefix-invalidate all session queries for this gameSlug so both
+      // course-scoped lesson views and mixed Dashboard/Sessions/Practice
+      // views stay in sync after either a course or standalone round.
       queryClient.invalidateQueries({
-        queryKey: queryKeys.gameSession.bySlug(gameSlug, variables.courseId),
+        queryKey: queryKeys.gameSession.allBySlug(gameSlug),
       });
       // Dashboard make-rate is derived from these stats — refetch so it
       // updates immediately after a session is saved (no manual refresh).

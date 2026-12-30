@@ -6,6 +6,7 @@ import {
   evaluateRoundOutcome,
   MAX_DISTANCE,
   MIN_DISTANCE,
+  PUTTING_LADDER_GAME_SLUG,
 } from "../../game/puttingLadder/rules";
 import { usePuttingLadderGame } from "../../game/puttingLadder/usePuttingLadderGame";
 import { Button } from "../ui/button";
@@ -29,10 +30,10 @@ function triggerHaptic(pattern) {
 }
 
 export function PuttingLadderGame({
-  gameSlug = "putting-course",
-  courseId,
-  dayNumber,
-  practiceFocus,
+  gameSlug = PUTTING_LADDER_GAME_SLUG,
+  courseId = undefined,
+  dayNumber = undefined,
+  practiceFocus = undefined,
 }) {
   const {
     state,
@@ -91,8 +92,12 @@ export function PuttingLadderGame({
         payload,
         seq: ++feedbackSeqRef.current,
       });
+      const updateNotice =
+        payload.dayNumber != null
+          ? "Progress report updated."
+          : "Stats and session history updated.";
       setLiveAnnouncement(
-        `Session complete! Round saved: ${summary.made} of ${summary.attempted}, ${summary.percentage} percent. Progress report updated.`,
+        `Session complete! Round saved: ${summary.made} of ${summary.attempted}, ${summary.percentage} percent. ${updateNotice}`,
       );
       triggerHaptic([30, 40, 30, 40, 70]);
       // Reset the engine now so in-progress guards unblock immediately and

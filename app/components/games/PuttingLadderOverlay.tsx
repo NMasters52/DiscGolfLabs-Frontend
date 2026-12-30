@@ -281,11 +281,9 @@ export function PuttingLadderOverlay({
                   <Dialog.Title className="truncate text-base font-semibold tracking-tight text-foreground sm:text-lg">
                     Putting Ladder
                   </Dialog.Title>
-                  {dayNumber !== undefined && (
-                    <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-medium text-muted-foreground">
-                      Day {dayNumber}
-                    </span>
-                  )}
+                  <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-medium text-muted-foreground">
+                    {dayNumber !== undefined ? `Day ${dayNumber}` : "Free Practice"}
+                  </span>
                 </div>
                 <p
                   data-testid="session-tally"

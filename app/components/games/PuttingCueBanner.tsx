@@ -254,7 +254,9 @@ export function PuttingVictoryScreen({
           </span>
         </div>
         <p className="text-xs text-muted-foreground">
-          Progress report updated
+          {payload.dayNumber != null
+            ? "Progress report updated"
+            : "Stats & session history updated"}
           {durationLabel ? ` · ${durationLabel}` : ""}
         </p>
       </div>
