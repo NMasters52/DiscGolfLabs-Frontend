@@ -76,18 +76,23 @@ test("dashboard enrollment agrees with course home through reload and round trip
 test("paid user records a putting session that persists in progress and dashboard", async ({ page }, info) => {
   test.skip(info.project.name !== "paid", "Requires real course enrollment");
   test.setTimeout(90_000);
-  const initialProgress = page.waitForResponse(response => response.url().includes("/sessions?") && response.ok());
-  await openWithTheme(page, "/app/courses/putting-course/learn/day/1", "light");
+  // Read the full pre-existing session count (course + standalone) first so
+  // mixed standalone rounds never skew the Sessions page persistence proof.
+  const initialAllSessions = page.waitForResponse(
+    response => response.url().endsWith("/api/games/putting-ladder-v1/sessions") && response.ok(),
+  );
+  await openWithTheme(page, "/app/sessions", "light");
+  const before = await (await initialAllSessions).json();
+
+  await page.goto("/app/courses/putting-course/learn/day/1");
   await expect(page.getByRole("heading", { name: /^Day 1:/ })).toBeVisible();
-  const progressResponse = await initialProgress;
-  const before = await progressResponse.json();
   await page.getByRole("button", { name: "Start Putting Session", exact: true }).click();
   const overlay = page.locator('[data-slot="putting-overlay"]');
   await expect(overlay).toBeVisible();
   // Five 2s station-transition beats (10s) plus 30 clicks can exceed the default
   // 15s actionTimeout on CI runners, so allow headroom matching the 90s test timeout.
   const saved = page.waitForResponse(
-    response => response.request().method() === "POST" && response.url().endsWith("/games/putting-course/session"),
+    response => response.request().method() === "POST" && response.url().endsWith("/games/putting-ladder-v1/session"),
     { timeout: 60_000 },
   );
   for (let putt = 0; putt < 30; putt++) {
@@ -128,7 +133,7 @@ test("putting progress fits a 320px phone after sessions exist", async ({ page }
   test.skip(info.project.name !== "paid", "Progress is enrollment-gated");
   // Layout-only fixture keeps this regression independent of account history.
   // The recording test above verifies persistence against the real API.
-  await page.route("**/api/games/putting-course/sessions?*", route => route.fulfill({ json: [{
+  await page.route("**/api/games/putting-ladder-v1/sessions*", route => route.fulfill({ json: [{
     id: "layout-regression", dayNumber: 1, maxDistanceFt: 35, durationSeconds: 60,
     createdAt: "2026-10-07T12:00:00Z", overall: { made: 30, attempted: 30, percentage: 100 },
     distanceStats: Object.fromEntries([10, 15, 20, 25, 30, 35].map(distance => [distance, { made: 5, attempted: 5, percentage: 100 }])),

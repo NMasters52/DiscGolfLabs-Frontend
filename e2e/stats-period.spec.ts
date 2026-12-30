@@ -11,13 +11,11 @@ for (const width of [390, 1440]) {
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
-    const initial = info.project.name === "paid" ? page.waitForResponse(r => r.url().includes("/api/stats?days=30") && r.ok()) : null;
+    const initial = page.waitForResponse(r => r.url().includes("/api/stats?days=30") && r.ok());
     await page.goto("/app/dashboard?variant=C");
     await expect(page.getByRole("region", { name: "Card design preview" })).toHaveCount(0);
     if (info.project.name === "free") {
       await expect(page.getByText("Enroll to start", { exact: true })).toBeVisible();
-      await expect(page.getByRole("combobox", { name: "Make rate period" })).toHaveCount(0);
-      return;
     }
     const timezoneInfo = page.getByRole("button", { name: "About date timezone" });
     await timezoneInfo.hover();
@@ -27,7 +25,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole("tooltip")).toHaveText("Date ranges are based on UTC");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("tooltip")).toHaveCount(0);
-    const first = await (await initial!).json();
+    const first = await (await initial).json();
     expect(first.period.days).toBe(30);
     for (const days of [7, 90, 30]) {
       const response = page.waitForResponse(r => r.url().includes(`/api/stats?days=${days}`) && r.ok());
@@ -189,7 +187,7 @@ const MAKE_RATE_STATE_OVERALL: Record<MakeRateCardState, { makeRate: number; ses
 async function stubMakeRateState(page: Page, state: MakeRateCardState) {
   await page.route("**/api/stats?days=*", route => route.fulfill({ json: { overall: MAKE_RATE_STATE_OVERALL[state] } }));
   if (state === "firstSession") {
-    await page.route("**/api/games/putting-course/sessions?*", route => route.fulfill({ json: [] }));
+    await page.route("**/api/games/putting-ladder-v1/sessions*", route => route.fulfill({ json: [] }));
   }
 }
 

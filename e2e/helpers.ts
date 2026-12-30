@@ -19,6 +19,7 @@ export type Theme = (typeof THEMES)[number];
 /** Destinations whose browser tab title must match `documentTitle()`. */
 export const TITLE_PATHS = [
   "/app/dashboard",
+  "/app/practice",
   "/app/courses",
   "/app/courses/putting-course",
   "/app/sessions",
@@ -164,11 +165,12 @@ export async function expectLearnEntryDestination(page: Page): Promise<void> {
 }
 
 /**
- * Fixed keyboard stops through Sign Out: logo, Dashboard, Courses, Sessions,
- * Account & Settings, three theme buttons, and Sign Out. Enrolled accounts
- * add one stop for each unlocked course day. Locked rows are inert spans.
+ * Fixed keyboard stops through Sign Out: logo, Dashboard, Practice, Courses,
+ * Sessions, Account & Settings, three theme buttons, and Sign Out. Enrolled
+ * accounts add one stop for each unlocked course day. Locked rows are inert
+ * spans.
  */
-export const SIGN_OUT_BASE_TAB_INDEX = 9;
+export const SIGN_OUT_BASE_TAB_INDEX = 10;
 
 /**
  * Tabs from a blank focus state until Sign Out is focused.
