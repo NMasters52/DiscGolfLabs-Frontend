@@ -259,14 +259,67 @@ test("reports the brand-new player make rate status without recent data", () => 
   assert.equal(viewModel.recentSessionCount, null);
 });
 
-test("keeps not-enrolled make rate data unavailable", () => {
+test("prompts not-enrolled players with no sessions to play their first round", () => {
   const viewModel = createDashboardViewModel({
     course,
     enrollment: { enrolled: false },
+    sessions: [],
   });
 
-  assert.equal(viewModel.makeRateStatus, "unavailable");
+  assert.equal(viewModel.state, "notEnrolled");
+  assert.equal(viewModel.makeRateStatus, "firstSession");
+  assert.equal(viewModel.makeRate, null);
   assert.equal(viewModel.recentSessionCount, null);
+  assert.equal(viewModel.latestSession, null);
+});
+
+test("shows standalone make rate and latest session for not-enrolled players", () => {
+  const viewModel = createDashboardViewModel({
+    course,
+    enrollment: { enrolled: false },
+    stats: { overall: { makeRate: 76.7, sessionCount: 2 } },
+    sessions: [
+      {
+        id: "standalone-1",
+        courseId: null,
+        dayNumber: null,
+        maxDistanceFt: 35,
+        durationSeconds: 110,
+        createdAt: "2026-10-08T10:00:00.000Z",
+        overall: { made: 23, attempted: 30, percentage: 76.7 },
+      },
+    ],
+  });
+
+  assert.equal(viewModel.state, "notEnrolled");
+  assert.equal(viewModel.headline, "Enroll to start");
+  assert.equal(viewModel.makeRateStatus, "populated");
+  assert.equal(viewModel.makeRate, 76.7);
+  assert.equal(viewModel.recentSessionCount, 2);
+  assert.equal(viewModel.latestSession?.id, "standalone-1");
+  assert.equal(viewModel.latestSession?.courseId, null);
+  assert.equal(viewModel.latestSession?.dayNumber, null);
+  assert.equal(viewModel.latestSession?.isStandalone, true);
+  assert.equal(viewModel.latestSession?.made, 23);
+});
+
+test("keeps not-enrolled dashboard usable during a sessions outage or load", () => {
+  for (const overrides of [
+    { sessionsError: new Error("sessions 503") },
+    { sessionsLoading: true },
+  ]) {
+    const viewModel = createDashboardViewModel({
+      course,
+      enrollment: { enrolled: false },
+      ...overrides,
+    });
+
+    assert.equal(viewModel.state, "notEnrolled");
+    assert.equal(viewModel.headline, "Enroll to start");
+    assert.equal(viewModel.error, null);
+    assert.equal(viewModel.makeRateStatus, "unavailable");
+    assert.equal(viewModel.latestSession, null);
+  }
 });
 
 test("rejects zero-like malformed recent make rates", () => {
