@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Lock,
   LogOut,
+  Target,
   type LucideIcon,
 } from "lucide-react";
 import { SignOutButton, useUser } from "@clerk/react-router";
@@ -51,6 +52,12 @@ const PRIMARY_NAVIGATION: readonly {
     to: "/app/dashboard",
     destinationPath: "/app/dashboard",
     icon: LayoutDashboard,
+  },
+  {
+    label: "Practice",
+    to: "/app/practice",
+    destinationPath: "/app/practice",
+    icon: Target,
   },
   {
     label: "Courses",

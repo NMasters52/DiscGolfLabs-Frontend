@@ -28,6 +28,7 @@ test("never exposes the URL in the title", () => {
 
 test("keeps the other destinations addressable so titles cannot drift", () => {
   assert.equal(documentTitle("/app/dashboard"), `Dashboard · ${APP_NAME}`);
+  assert.equal(documentTitle("/app/practice"), `Practice · ${APP_NAME}`);
   assert.equal(
     documentTitle("/app/courses/putting-course/learn/day/2"),
     `Courses · ${APP_NAME}`,

@@ -11,6 +11,7 @@ export interface AppDestination {
 
 export const APP_DESTINATIONS = [
   { path: "/app/dashboard", title: "Dashboard" },
+  { path: "/app/practice", title: "Practice" },
   { path: "/app/courses", title: "Courses" },
   { path: "/app/sessions", title: "Sessions" },
   { path: "/app/settings", title: "Settings" },
@@ -29,7 +30,7 @@ export function resolveDestination(
     );
 }
 
-export type MobileTab = "dashboard" | "course" | "more";
+export type MobileTab = "dashboard" | "practice" | "course" | "more";
 
 /**
  * Which bottom-bar tab owns a pathname, resolved from the same destinations
@@ -45,6 +46,8 @@ export function resolveMobileTab(pathname: string): MobileTab | undefined {
   switch (resolveDestination(pathname)?.path) {
     case "/app/dashboard":
       return "dashboard";
+    case "/app/practice":
+      return "practice";
     case "/app/courses":
       return "course";
     case "/app/sessions":

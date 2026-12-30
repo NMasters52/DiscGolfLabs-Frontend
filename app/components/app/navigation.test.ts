@@ -36,11 +36,17 @@ test("claims the courses index and each course home for the Courses destination"
 
 test("maps each bottom-bar destination to its tab", () => {
   assert.equal(resolveMobileTab("/app/dashboard"), "dashboard");
+  assert.equal(resolveMobileTab("/app/practice"), "practice");
   assert.equal(resolveMobileTab("/app/courses/putting-course/learn"), "course");
   assert.equal(
     resolveMobileTab("/app/courses/putting-course/learn/day/2"),
     "course",
   );
+});
+
+test("Practice owns its destination and has its own bottom-bar tab", () => {
+  assert.equal(resolveDestination("/app/practice")?.title, "Practice");
+  assert.equal(resolveMobileTab("/app/practice"), "practice");
 });
 
 test("maps Settings and its Clerk sub-pages to More", () => {

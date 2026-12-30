@@ -1,6 +1,12 @@
 import * as React from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { BookOpen, LayoutDashboard, Menu, type LucideIcon } from "lucide-react";
+import {
+  BookOpen,
+  LayoutDashboard,
+  Menu,
+  Target,
+  type LucideIcon,
+} from "lucide-react";
 
 import { resolveMobileTab } from "~/components/app/navigation";
 import { MoreSheet } from "~/components/app/MoreSheet";
@@ -96,13 +102,19 @@ export function MobileNav() {
       <nav
         data-slot="mobile-nav"
         aria-label="Primary"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 touch-manipulation border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 touch-manipulation border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <MobileTab
           to="/app/dashboard"
           icon={LayoutDashboard}
           label="Dashboard"
           active={activeTab === "dashboard"}
+        />
+        <MobileTab
+          to="/app/practice"
+          icon={Target}
+          label="Practice"
+          active={activeTab === "practice"}
         />
         <MobileTab
           to="/app/courses"
