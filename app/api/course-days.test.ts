@@ -54,3 +54,16 @@ test("falls back to a generic title when a day's title is missing or blank", () 
   assert.equal(days[1].title, "Day 2");
   assert.equal(days[1].description, "kept");
 });
+
+test("preserves trimmed gameSlug on each day and normalizes blanks to null", () => {
+  const days = normalizeCourseDays([
+    { dayNumber: 1, title: "One", gameSlug: " c1-step-back-v1 " },
+    { dayNumber: 2, title: "Two", gameSlug: "   " },
+    { dayNumber: 3, title: "Three" },
+  ]);
+
+  assert.deepEqual(
+    days.map((day) => day.gameSlug),
+    ["c1-step-back-v1", null, null],
+  );
+});

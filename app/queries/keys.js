@@ -9,7 +9,13 @@ export const queryKeys = {
     list: () => ["course", "list"],
   },
   gameSession: {
-    bySlug: (gameSlug, courseId) => ["game-sessions", gameSlug, courseId],
+    // Prefix key matching every session list for a gameSlug (all-sessions
+    // views and course-scoped views alike).
+    allBySlug: (gameSlug) => ["game-sessions", gameSlug],
+    bySlug: (gameSlug, courseId) =>
+      courseId
+        ? ["game-sessions", gameSlug, courseId]
+        : ["game-sessions", gameSlug, "all"],
   },
   puttingGame: {
     // Called without a day window, stats() returns the shared prefix key:

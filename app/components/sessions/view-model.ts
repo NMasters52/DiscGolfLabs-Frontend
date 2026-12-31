@@ -1,6 +1,6 @@
 /**
- * View model for the Sessions page (the full practice-session history that
- * used to render inline on the lesson day page).
+ * View model for the Sessions page: the player's full practice-session
+ * history across both course lessons and standalone Putting Ladder rounds.
  *
  * The API's session ordering is not a contract, so rows are sorted
  * newest-first by createdAt here — the same rule the day page's
@@ -9,6 +9,7 @@
 
 export interface SessionRecord {
   id?: string | number;
+  courseId?: string | null;
   dayNumber?: number | null;
   maxDistanceFt?: number;
   durationSeconds?: number;
@@ -20,12 +21,7 @@ export interface SessionRecord {
   >;
 }
 
-export type SessionsViewState =
-  | "loading"
-  | "loadError"
-  | "notEnrolled"
-  | "empty"
-  | "ready";
+export type SessionsViewState = "loading" | "loadError" | "empty" | "ready";
 
 export interface SessionDistanceRow {
   feetLabel: string;
@@ -36,8 +32,9 @@ export interface SessionDistanceRow {
 
 export interface SessionRow {
   id: string | number;
-  /** "Day 3", or "Session" when the record carries no day number. */
+  /** "Day 3" for course rounds, or "Free Practice" for standalone rounds. */
   heading: string;
+  isStandalone: boolean;
   dateLabel: string;
   /**
    * "30/30(100%)" — the view renders it directly after the "Overall: "
@@ -55,8 +52,8 @@ export interface SessionsViewModel {
   /** "Total Sessions: 4" — pinned text contract with the e2e suite. */
   totalSessionsLabel: string | null;
   rows: SessionRow[];
-  /** Course home, offered to users without an active enrollment. */
-  courseHref: string;
+  /** Standalone practice route, offered when the player has no sessions yet. */
+  practiceHref: string;
   errorMessage: string | null;
 }
 
@@ -75,9 +72,19 @@ function toSessionRow(session: SessionRecord): SessionRow {
       percentage: stats.percentage,
     }));
 
+  const isStandalone =
+    session.courseId !== undefined
+      ? session.courseId === null
+      : session.dayNumber == null;
+
   return {
     id: session.id ?? session.createdAt,
-    heading: session.dayNumber ? `Day ${session.dayNumber}` : "Session",
+    heading: isStandalone
+      ? "Free Practice"
+      : session.dayNumber != null
+        ? `Day ${session.dayNumber}`
+        : "Course Session",
+    isStandalone,
     dateLabel: new Date(session.createdAt).toLocaleDateString(),
     overallLabel: `${session.overall.made}/${session.overall.attempted}(${session.overall.percentage}%)`,
     maxDistanceLabel: `${session.maxDistanceFt}ft`,
@@ -87,60 +94,22 @@ function toSessionRow(session: SessionRecord): SessionRow {
 }
 
 export function createSessionsViewModel({
-  accessError,
-  enrollmentPending,
-  isEnrolled,
   sessions,
   sessionsLoading,
   sessionsError,
-  courseSlug,
+  practiceHref = "/app/practice",
 }: {
-  accessError?: Error | null;
-  enrollmentPending: boolean;
-  isEnrolled: boolean;
   sessions?: SessionRecord[];
   sessionsLoading: boolean;
   sessionsError: Error | null;
-  courseSlug: string;
+  practiceHref?: string;
 }): SessionsViewModel {
-  if (accessError) {
-    return {
-      state: "loadError",
-      totalSessionsLabel: null,
-      rows: [],
-      courseHref: `/app/courses/${courseSlug}`,
-      errorMessage: accessError.message,
-    };
-  }
-
-  // Enrollment gates the sessions query, so its pending state settles
-  // first; a not-enrolled user never loads sessions at all.
-  if (enrollmentPending) {
-    return {
-      state: "loading",
-      totalSessionsLabel: null,
-      rows: [],
-      courseHref: `/app/courses/${courseSlug}`,
-      errorMessage: null,
-    };
-  }
-
-  if (!isEnrolled) {
-    return {
-      state: "notEnrolled",
-      totalSessionsLabel: null,
-      rows: [],
-      courseHref: `/app/courses/${courseSlug}`,
-      errorMessage: null,
-    };
-  }
-
   if (sessionsLoading) {
     return {
       state: "loading",
       totalSessionsLabel: null,
       rows: [],
-      courseHref: `/app/courses/${courseSlug}`,
+      practiceHref,
       errorMessage: null,
     };
   }
@@ -150,7 +119,7 @@ export function createSessionsViewModel({
       state: "loadError",
       totalSessionsLabel: null,
       rows: [],
-      courseHref: `/app/courses/${courseSlug}`,
+      practiceHref,
       errorMessage: sessionsError.message || "Failed to fetch game sessions",
     };
   }
@@ -160,7 +129,7 @@ export function createSessionsViewModel({
       state: "empty",
       totalSessionsLabel: null,
       rows: [],
-      courseHref: `/app/courses/${courseSlug}`,
+      practiceHref,
       errorMessage: null,
     };
   }
@@ -176,7 +145,7 @@ export function createSessionsViewModel({
     state: "ready",
     totalSessionsLabel: `Total Sessions: ${rows.length}`,
     rows,
-    courseHref: `/app/courses/${courseSlug}`,
+    practiceHref,
     errorMessage: null,
   };
 }

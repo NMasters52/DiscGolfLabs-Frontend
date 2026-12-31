@@ -76,7 +76,7 @@ async function pinEnrollment(
 }
 
 function mockSessions(page: Page) {
-  return page.route("**/api/games/putting-course/sessions?*", (route) =>
+  return page.route("**/api/games/c1-step-back-v1/sessions?*", (route) =>
     route.fulfill({ json: SESSION_FIXTURE }),
   );
 }
@@ -187,7 +187,7 @@ test.describe("lesson day composition", () => {
     // Practice section: launcher button, lesson focus block, and compact format (no 6-pill spam or header blurb).
     const practiceSection = page.locator('[data-state="lesson-practice"]');
     await expect(
-      page.getByRole("heading", { name: "Putting ladder" }),
+      page.getByRole("heading", { name: "C1 Step-Back" }),
     ).toBeVisible();
     await expect(practiceSection).not.toContainText("Five putts per round. Make at least three");
     await expect(practiceSection.locator('[data-slot="session-focus"]')).toContainText("Day 1 Focus");
@@ -324,7 +324,7 @@ test.describe("complete day", () => {
 
     // Capture the save without changing the shared development account.
     const saves: { dayNumber: number; totalPutts: number; madeByDistance: Record<string, { made: number; attempted: number }> }[] = [];
-    await page.route("**/api/games/putting-course/session", route => {
+    await page.route("**/api/games/c1-step-back-v1/session", route => {
       saves.push(route.request().postDataJSON());
       return route.fulfill({ status: 201, json: { id: "day-switch-regression" } });
     });
@@ -749,7 +749,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
         courseId: "other-course-id",
       }),
     ];
-    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+    await page.route("**/api/games/c1-step-back-v1/sessions?*", (route) =>
       route.fulfill({ json: sessions }),
     );
 
@@ -784,7 +784,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
       await route.fulfill({ status: 200, json: { ok: true } });
     });
     await pinEnrollment(page, () => (completed ? 2 : 1));
-    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+    await page.route("**/api/games/c1-step-back-v1/sessions?*", (route) =>
       route.fulfill({ json: [] }),
     );
 
@@ -819,7 +819,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     }) => {
       await pinEnrollment(page, () => 1);
       const sessions: ReturnType<typeof makeSession>[] = [];
-      await page.route("**/api/games/putting-course/sessions?*", (route) =>
+      await page.route("**/api/games/c1-step-back-v1/sessions?*", (route) =>
         route.fulfill({ json: sessions }),
       );
 
@@ -831,7 +831,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
       const postStarted = new Promise<void>((resolve) => {
         resolvePostStarted = resolve;
       });
-      await page.route("**/api/games/putting-course/session", async (route) => {
+      await page.route("**/api/games/c1-step-back-v1/session", async (route) => {
         resolvePostStarted();
         const body = route.request().postDataJSON() as {
           dayNumber: number;
@@ -985,10 +985,10 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     const sessions = [
       makeSession("day1-old", 1, { 10: 5, 15: 4, 20: 3, 25: 1 }, "2026-11-01T10:00:00Z"),
     ];
-    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+    await page.route("**/api/games/c1-step-back-v1/sessions?*", (route) =>
       route.fulfill({ json: sessions }),
     );
-    await page.route("**/api/games/putting-course/session", async (route) => {
+    await page.route("**/api/games/c1-step-back-v1/session", async (route) => {
       const body = route.request().postDataJSON() as { dayNumber: number };
       sessions.push(
         makeSession(
@@ -1076,7 +1076,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
   }) => {
     await pinEnrollment(page, () => 1);
     const sessions: ReturnType<typeof makeSession>[] = [];
-    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+    await page.route("**/api/games/c1-step-back-v1/sessions?*", (route) =>
       route.fulfill({ json: sessions }),
     );
 
@@ -1085,7 +1085,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
       dayNumber: number;
       madeByDistance: Record<string, { made: number; attempted: number }>;
     }> = [];
-    await page.route("**/api/games/putting-course/session", async (route) => {
+    await page.route("**/api/games/c1-step-back-v1/session", async (route) => {
       attempts += 1;
       const body = route.request().postDataJSON() as {
         dayNumber: number;
@@ -1159,11 +1159,11 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     page,
   }) => {
     await pinEnrollment(page, () => 1);
-    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+    await page.route("**/api/games/c1-step-back-v1/sessions?*", (route) =>
       route.fulfill({ json: [] }),
     );
     let attempts = 0;
-    await page.route("**/api/games/putting-course/session", async (route) => {
+    await page.route("**/api/games/c1-step-back-v1/session", async (route) => {
       attempts += 1;
       await route.fulfill({ status: 500, json: { error: "Temporary outage" } });
     });
@@ -1190,7 +1190,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
   }) => {
     await pinEnrollment(page, () => 1);
     const sessions: ReturnType<typeof makeSession>[] = [];
-    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+    await page.route("**/api/games/c1-step-back-v1/sessions?*", (route) =>
       route.fulfill({ json: sessions }),
     );
 
@@ -1231,7 +1231,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
       await expect(errorAlert).toBeVisible();
       await expect(overlay.locator('[data-state="saving"]')).toHaveCount(0);
       await expect(overlay.getByTestId("makes-needed-value")).toHaveText(
-        "35ft cleared — save failed",
+        "35ft cleared. Save failed.",
       );
       await expect(errorAlert).toContainText("Could not save this round");
       await expect(errorAlert).toContainText(/offline/i);
@@ -1251,7 +1251,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     }
 
     // Reconnect and verify Retry save submits the exact completed payload.
-    await page.route("**/api/games/putting-course/session", async (route) => {
+    await page.route("**/api/games/c1-step-back-v1/session", async (route) => {
       const body = route.request().postDataJSON() as {
         totalPutts: number;
         maxDistanceFt: number;
@@ -1300,7 +1300,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     test.setTimeout(60_000);
     await pinEnrollment(page, () => 1);
     const sessions: ReturnType<typeof makeSession>[] = [];
-    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+    await page.route("**/api/games/c1-step-back-v1/sessions?*", (route) =>
       route.fulfill({ json: sessions }),
     );
 
@@ -1314,7 +1314,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
       releaseStalled = resolve;
     });
 
-    await page.route("**/api/games/putting-course/session", async (route) => {
+    await page.route("**/api/games/c1-step-back-v1/session", async (route) => {
       attempts += 1;
       const body = route.request().postDataJSON() as {
         dayNumber: number;
@@ -1364,7 +1364,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     await pinEnrollment(page, () => 1);
     await mockSessions(page);
     const writes: unknown[] = [];
-    await page.route("**/api/games/putting-course/session", async (route) => {
+    await page.route("**/api/games/c1-step-back-v1/session", async (route) => {
       writes.push(route.request().postDataJSON());
       await route.fulfill({ status: 201, json: { id: "unexpected" } });
     });
@@ -1444,7 +1444,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     await pinEnrollment(page, () => 3);
     await mockSessions(page);
     const writes: unknown[] = [];
-    await page.route("**/api/games/putting-course/session", async (route) => {
+    await page.route("**/api/games/c1-step-back-v1/session", async (route) => {
       writes.push(route.request().postDataJSON());
       await route.fulfill({ status: 201, json: { id: "unexpected" } });
     });
@@ -1490,7 +1490,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
   }) => {
     await pinEnrollment(page, () => 1);
     let savedSessions: unknown[] = [];
-    await page.route("**/api/games/putting-course/sessions*", (route) =>
+    await page.route("**/api/games/c1-step-back-v1/sessions*", (route) =>
       route.fulfill({ json: savedSessions }),
     );
 
@@ -1502,7 +1502,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     const saveReleased = new Promise<void>((resolve) => {
       releaseSave = resolve;
     });
-    await page.route("**/api/games/putting-course/session", async (route) => {
+    await page.route("**/api/games/c1-step-back-v1/session", async (route) => {
       markSaveRequested();
       await saveReleased;
       savedSessions = [
@@ -1794,7 +1794,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     await pinEnrollment(page, () => 1);
     await mockSessions(page);
     let failNext = true;
-    await page.route("**/api/games/putting-course/session", async (route) => {
+    await page.route("**/api/games/c1-step-back-v1/session", async (route) => {
       if (failNext) {
         failNext = false;
         await route.fulfill({ status: 500, json: { error: "Temporary outage" } });
@@ -1868,7 +1868,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     const sessionsStarted = new Promise<void>((resolve) => {
       resolveSessionsStarted = resolve;
     });
-    await page.route("**/api/games/putting-course/sessions?*", async (route) => {
+    await page.route("**/api/games/c1-step-back-v1/sessions?*", async (route) => {
       resolveSessionsStarted();
       await sessionsGate;
       await route.fulfill({ json: sessions });
@@ -1907,7 +1907,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     const sessions = [
       makeSession("day1-practiced", 1, { 10: 5, 15: 4, 20: 3, 25: 2 }, "2026-11-01T10:00:00Z"),
     ];
-    await page.route("**/api/games/putting-course/sessions?*", (route) =>
+    await page.route("**/api/games/c1-step-back-v1/sessions?*", (route) =>
       route.fulfill({ json: sessions }),
     );
 

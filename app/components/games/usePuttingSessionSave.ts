@@ -111,8 +111,8 @@ export function usePuttingSessionSave({
 
     const payload: GameSessionPayload = {
       ...basePayload,
-      courseId,
-      dayNumber,
+      ...(courseId ? { courseId } : {}),
+      ...(courseId && dayNumber !== undefined ? { dayNumber } : {}),
     };
 
     submittedRef.current = true;

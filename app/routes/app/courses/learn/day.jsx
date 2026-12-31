@@ -5,6 +5,7 @@ import {
 } from "react-router";
 import useCompleteDay from "../../../../queries/useCompleteDay";
 import { useGameSessions } from "../../../../queries/useGameSession";
+import { PUTTING_LADDER_GAME_SLUG } from "../../../../game/puttingLadder/rules";
 import { PuttingLadderGame } from "../../../../components/games/PuttingLadderGame";
 import { PuttingProgressView } from "../../../../components/games/PuttingProgressView";
 import { getPracticedDays } from "../../../../components/games/putting-progress-summary";
@@ -17,11 +18,15 @@ export default function LearnDay() {
   const { course, enrollment } = useOutletContext();
 
   const day = Number(dayNumber);
+  const lesson = course?.days?.find((d) => d.dayNumber === day);
+  const gameSlug = course
+    ? (lesson?.gameSlug ?? PUTTING_LADDER_GAME_SLUG)
+    : undefined;
   const {
     data: sessions,
     isPending: isSessionsPending,
     isError: isSessionsError,
-  } = useGameSessions(course?.slug, course?._id);
+  } = useGameSessions(gameSlug, course?._id);
 
   const sessionsStatus =
     sessions !== undefined
@@ -53,8 +58,6 @@ export default function LearnDay() {
     return <Navigate to={redirectDestination} replace />;
   }
 
-  const lesson = course.days.find((d) => d.dayNumber === day);
-
   const handleComplete = () => {
     completeDay(day);
   };
@@ -82,7 +85,7 @@ export default function LearnDay() {
       gameSlot={
         <PuttingLadderGame
           key={`${course._id}:${day}`}
-          gameSlug={course.slug}
+          gameSlug={gameSlug}
           courseId={course._id}
           dayNumber={day}
           practiceFocus={viewModel.practiceFocus}
@@ -90,7 +93,7 @@ export default function LearnDay() {
       }
       progressSlot={
         <PuttingProgressView
-          gameSlug={course.slug}
+          gameSlug={gameSlug}
           courseId={course._id}
           dayNumber={day}
         />

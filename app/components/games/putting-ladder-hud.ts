@@ -126,13 +126,13 @@ export function derivePuttingHudState(
 
   let advanceGuidance: string;
   if (isCompleted) {
-    advanceGuidance = "All stations cleared — session complete";
+    advanceGuidance = "All stations cleared. Session complete.";
   } else if (stationSecured) {
     advanceGuidance = isFinalStation
-      ? "35ft secured — finish this round to complete"
-      : `${state.currentDistance}ft secured — finish round to step back to ${nextDistance}ft`;
+      ? "35ft secured. Finish this round to complete."
+      : `${state.currentDistance}ft secured. Finish round to step back to ${nextDistance}ft.`;
   } else if (!canStillAdvance) {
-    advanceGuidance = `Missed your ${requiredMakes} — finish strong`;
+    advanceGuidance = `Missed your ${requiredMakes}. Finish strong.`;
   } else {
     const noun = makesNeededToAdvance === 1 ? "putt" : "putts";
     advanceGuidance = `Make ${makesNeededToAdvance} ${noun} to advance`;

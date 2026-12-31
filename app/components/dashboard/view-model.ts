@@ -28,7 +28,9 @@ export interface DashboardProgress {
 
 export interface DashboardSession {
   id: string;
+  courseId: string | null;
   dayNumber: number | null;
+  isStandalone: boolean;
   made: number | null;
   attempted: number | null;
   makeRate: number | null;
@@ -125,23 +127,32 @@ const normalizeCourse = (
 
 const normalizeSession = (
   session: Record<string, any>,
-): DashboardSession => ({
-  id: String(session.id ?? session._id ?? ""),
-  dayNumber:
-    session.dayNumber == null ? null : toPositiveInteger(session.dayNumber, 1),
-  made: toOptionalNonNegativeNumber(session.overall?.made),
-  attempted: toOptionalNonNegativeNumber(session.overall?.attempted),
-  makeRate: toOptionalPercentage(session.overall?.percentage),
-  maxDistanceFt:
-    session.maxDistanceFt == null
-      ? null
-      : toNonNegativeNumber(session.maxDistanceFt),
-  durationSeconds:
-    session.durationSeconds == null
-      ? null
-      : toNonNegativeNumber(session.durationSeconds),
-  createdAt: session.createdAt == null ? null : String(session.createdAt),
-});
+): DashboardSession => {
+  const courseId = session.courseId == null ? null : String(session.courseId);
+  const dayNumber =
+    session.dayNumber == null ? null : toPositiveInteger(session.dayNumber, 1);
+  const isStandalone =
+    session.courseId !== undefined ? courseId === null : dayNumber === null;
+
+  return {
+    id: String(session.id ?? session._id ?? ""),
+    courseId,
+    dayNumber,
+    isStandalone,
+    made: toOptionalNonNegativeNumber(session.overall?.made),
+    attempted: toOptionalNonNegativeNumber(session.overall?.attempted),
+    makeRate: toOptionalPercentage(session.overall?.percentage),
+    maxDistanceFt:
+      session.maxDistanceFt == null
+        ? null
+        : toNonNegativeNumber(session.maxDistanceFt),
+    durationSeconds:
+      session.durationSeconds == null
+        ? null
+        : toNonNegativeNumber(session.durationSeconds),
+    createdAt: session.createdAt == null ? null : String(session.createdAt),
+  };
+};
 
 const loadingViewModel = (): DashboardViewModel => ({
   state: "loading",
@@ -171,14 +182,75 @@ const errorViewModel = (error: unknown): DashboardViewModel => ({
   error,
 });
 
+const pickLatestSession = (
+  sessions: readonly Record<string, any>[],
+): DashboardSession | null => {
+  if (sessions.length === 0) return null;
+
+  let latest = sessions[sessions.length - 1];
+  let latestTime = latest.createdAt ? new Date(latest.createdAt).getTime() : NaN;
+
+  for (const session of sessions) {
+    const candidateTime = session.createdAt
+      ? new Date(session.createdAt).getTime()
+      : NaN;
+    if (Number.isFinite(candidateTime) && (!Number.isFinite(latestTime) || candidateTime > latestTime)) {
+      latest = session;
+      latestTime = candidateTime;
+    }
+  }
+
+  return normalizeSession(latest);
+};
+
+const summarizeSessionPerformance = (
+  sessions: readonly Record<string, any>[],
+  stats: Record<string, any> | null | undefined,
+) => {
+  const latestSession = pickLatestSession(sessions);
+  const hasSessions = sessions.length > 0;
+  const recentSessionCount = toOptionalNonNegativeNumber(
+    stats?.overall?.sessionCount,
+  );
+  // A zero session count means the recent period is empty, so any API-reported
+  // rate is a derived zero and must not be presented as a genuine 0% result.
+  const makeRate =
+    recentSessionCount === 0
+      ? null
+      : hasSessions
+        ? toOptionalPercentage(stats?.overall?.makeRate)
+        : null;
+  const makeRateStatus: MakeRateStatus = !hasSessions
+    ? "firstSession"
+    : recentSessionCount === 0
+      ? "noRecentSessions"
+      : makeRate == null
+        ? "unavailable"
+        : makeRate === 0
+          ? "zero"
+          : "populated";
+
+  return {
+    hasSessions,
+    latestSession,
+    recentSessionCount,
+    makeRate,
+    makeRateStatus,
+  };
+};
+
 export function createDashboardViewModel(
   snapshot: DashboardSnapshot,
 ): DashboardViewModel {
   const courseIsReady = Boolean(snapshot.course) && !snapshot.courseError;
+  const isEnrolled = snapshot.enrollment?.enrolled === true;
+  // Keep free users' Dashboard resilient: only enrolled users block the whole
+  // page on sessions loading/errors, so "Enroll to start" and Quick Practice
+  // stay visible during a sessions outage.
   const requiredDataIsLoading =
     snapshot.courseLoading ||
     (courseIsReady && snapshot.enrollmentLoading) ||
-    (snapshot.enrollment?.enrolled === true && snapshot.sessionsLoading);
+    (isEnrolled && snapshot.sessionsLoading);
 
   if (requiredDataIsLoading) {
     return loadingViewModel();
@@ -187,7 +259,7 @@ export function createDashboardViewModel(
   const error =
     snapshot.courseError ||
     snapshot.enrollmentError ||
-    (snapshot.enrollment?.enrolled === true && snapshot.sessionsError);
+    (isEnrolled && snapshot.sessionsError);
 
   if (error) {
     return errorViewModel(error);
@@ -199,7 +271,31 @@ export function createDashboardViewModel(
 
   const course = normalizeCourse(snapshot.course, snapshot.enrollment);
 
-  if (snapshot.enrollment.enrolled !== true) {
+  if (!isEnrolled) {
+    if (snapshot.sessionsLoading || snapshot.sessionsError) {
+      return {
+        state: "notEnrolled",
+        course,
+        progress: { completedDays: 0, totalDays: course.totalDays, percent: 0 },
+        currentDay: null,
+        headline: "Enroll to start",
+        description: "Join the putting course to see your first day here.",
+        makeRate: null,
+        makeRateStatus: "unavailable",
+        recentSessionCount: null,
+        latestSession: null,
+        error: null,
+      };
+    }
+
+    const sessions = snapshot.sessions ?? [];
+    const {
+      latestSession,
+      recentSessionCount,
+      makeRate,
+      makeRateStatus,
+    } = summarizeSessionPerformance(sessions, snapshot.stats);
+
     return {
       state: "notEnrolled",
       course,
@@ -207,41 +303,26 @@ export function createDashboardViewModel(
       currentDay: null,
       headline: "Enroll to start",
       description: "Join the putting course to see your first day here.",
-      makeRate: null,
-      makeRateStatus: "unavailable",
-      recentSessionCount: null,
-      latestSession: null,
+      makeRate,
+      makeRateStatus,
+      recentSessionCount,
+      latestSession,
       error: null,
     };
   }
 
+  const sessions = snapshot.sessions ?? [];
+  const {
+    hasSessions,
+    latestSession,
+    recentSessionCount,
+    makeRate,
+    makeRateStatus,
+  } = summarizeSessionPerformance(sessions, snapshot.stats);
+
   const currentDay = toPositiveInteger(snapshot.enrollment.currentDay, 1);
   const progress = createProgress(currentDay, course.totalDays);
-  const sessions = snapshot.sessions ?? [];
-  const latestSession =
-    sessions.length > 0 ? normalizeSession(sessions[sessions.length - 1]) : null;
   const isCompleted = currentDay > course.totalDays;
-  const hasSessions = sessions.length > 0;
-  const recentSessionCount = toOptionalNonNegativeNumber(
-    snapshot.stats?.overall?.sessionCount,
-  );
-  // A zero session count means the recent period is empty, so any API-reported
-  // rate is a derived zero and must not be presented as a genuine 0% result.
-  const makeRate =
-    recentSessionCount === 0
-      ? null
-      : hasSessions
-        ? toOptionalPercentage(snapshot.stats?.overall?.makeRate)
-        : null;
-  const makeRateStatus: MakeRateStatus = !hasSessions
-    ? "firstSession"
-    : recentSessionCount === 0
-      ? "noRecentSessions"
-      : makeRate == null
-        ? "unavailable"
-        : makeRate === 0
-          ? "zero"
-          : "populated";
 
   return {
     state: isCompleted

@@ -264,7 +264,7 @@ export function LessonDayView({
             id="classroom-practice-heading"
             className="text-lg font-semibold tracking-tight text-foreground"
           >
-            Putting ladder
+            C1 Step-Back
           </h2>
         </div>
 

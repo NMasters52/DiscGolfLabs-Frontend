@@ -60,9 +60,10 @@ async function scrollToBottom(page: Parameters<typeof bottomBar>[0]) {
   await expectBarAtViewportBottom(page);
 }
 
-/** The three and only three bottom-bar targets, per the issue. */
+/** The four bottom-bar targets. */
 const TABS = [
   { role: "link", name: "Dashboard" },
+  { role: "link", name: "Practice" },
   { role: "link", name: "Courses" },
   { role: "button", name: "More" },
 ] as const;
@@ -387,6 +388,18 @@ test.describe("mobile active states", () => {
     await expect(tab(page, "Courses")).not.toHaveAttribute("aria-current");
     await expect(tab(page, "More")).toHaveAttribute("data-active", "false");
     await expect(tab(page, "More")).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("Practice tab owns /app/practice", async ({ page }) => {
+    await openMobileWithTheme(page, "/app/practice", "light", INTERACTION_VIEWPORT);
+
+    await expect(mobileHeader(page)).toContainText("Practice");
+    await expect(tab(page, "Practice")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(tab(page, "Dashboard")).not.toHaveAttribute("aria-current");
+    await expect(tab(page, "Courses")).not.toHaveAttribute("aria-current");
   });
 
   test("Courses tab owns course lesson screens", async ({ page }, testInfo) => {

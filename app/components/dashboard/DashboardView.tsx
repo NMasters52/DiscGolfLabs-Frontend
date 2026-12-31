@@ -1,4 +1,7 @@
+import { Link } from "react-router";
 import { AppPageFrame } from "~/components/app/AppPageFrame";
+import { PuttingLadderGame } from "~/components/games/PuttingLadderGame";
+import { PUTTING_LADDER_GAME_SLUG } from "~/game/puttingLadder/rules";
 import { MakeRateCard, type StatsPeriodSelection } from "./MakeRateCard";
 import {
   CalendarDays,
@@ -215,13 +218,52 @@ function SessionMetricRow({
   );
 }
 
+function QuickPracticeCard() {
+  return (
+    <Card data-slot="dashboard-quick-practice">
+      <CardHeader className="space-y-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <p className="font-mono text-xs font-medium uppercase tracking-[0.18em] text-primary">
+            Free Practice
+          </p>
+          <Link
+            to="/app/practice"
+            className="inline-flex items-center gap-1 font-mono text-xs font-medium uppercase tracking-[0.14em] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Open Practice <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+        <CardTitle className="text-xl">C1 Step-Back</CardTitle>
+        <CardDescription>
+          Play a standalone round anytime! The round saves straight to your
+          stats and session history.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <PuttingLadderGame gameSlug={PUTTING_LADDER_GAME_SLUG} />
+      </CardContent>
+    </Card>
+  );
+}
+
 function LastSessionCard({ viewModel }: { viewModel: DashboardViewModel }) {
   const session = viewModel.latestSession;
 
   return (
     <Card className="h-full">
       <CardHeader>
-        <CardTitle className="text-base">Last session</CardTitle>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <CardTitle className="text-base">Last session</CardTitle>
+          {session && (
+            <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-medium text-muted-foreground">
+              {session.isStandalone
+                ? "Free Practice"
+                : session.dayNumber != null
+                  ? `Day ${session.dayNumber}`
+                  : "Course Session"}
+            </span>
+          )}
+        </div>
         <CardDescription>Your most recent putting session</CardDescription>
       </CardHeader>
       <CardContent className="flex-1">
@@ -287,15 +329,24 @@ export function DashboardView({
     return <DashboardLoadError onRetry={onRetry} isRetrying={isRetrying} />;
   }
 
+  const firstSessionHref =
+    viewModel.state === "firstSession" && viewModel.course
+      ? `/app/courses/${viewModel.course.slug}/learn/day/${viewModel.currentDay ?? 1}`
+      : viewModel.state === "notEnrolled" &&
+          viewModel.makeRateStatus === "firstSession"
+        ? "/app/practice"
+        : undefined;
+
   return (
     <DashboardFrame>
       <div className="space-y-6">
         <CourseSummary viewModel={viewModel} />
+        <QuickPracticeCard />
         <div className="grid gap-6 md:grid-cols-2">
           <MakeRateCard
-            firstSessionHref={viewModel.state === "firstSession" && viewModel.course ? `/app/courses/${viewModel.course.slug}/learn/day/${viewModel.currentDay ?? 1}` : undefined}
+            firstSessionHref={firstSessionHref}
             stats={{ makeRate: viewModel.makeRate, status: viewModel.makeRateStatus, sessionCount: viewModel.recentSessionCount }}
-            period={{ ...statsPeriod, onDaysChange: viewModel.state === "notEnrolled" ? undefined : statsPeriod.onDaysChange }}
+            period={statsPeriod}
           />
           <LastSessionCard viewModel={viewModel} />
         </div>

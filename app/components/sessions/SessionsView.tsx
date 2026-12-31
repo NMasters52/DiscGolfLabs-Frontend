@@ -37,31 +37,6 @@ export function SessionsView({ viewModel }: SessionsViewProps) {
           </p>
         )}
 
-        {viewModel.state === "notEnrolled" && (
-          <Card data-state="notEnrolled">
-            <CardHeader>
-              <p className="font-mono text-xs font-medium uppercase tracking-[0.18em] text-primary">
-                Sessions
-              </p>
-              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                Your practice sessions
-              </h1>
-              <CardDescription className="max-w-prose font-medium text-foreground">
-                Enroll in the putting course to start recording sessions —
-                every completed game shows up here.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Link
-                to={viewModel.courseHref}
-                className="inline-flex items-center gap-1 font-mono text-xs font-medium uppercase tracking-[0.14em] text-primary hover:underline"
-              >
-                Go to the course <span aria-hidden="true">→</span>
-              </Link>
-            </CardContent>
-          </Card>
-        )}
-
         {viewModel.state === "empty" && (
           <Card data-state="empty">
             <CardHeader>
@@ -72,10 +47,16 @@ export function SessionsView({ viewModel }: SessionsViewProps) {
                 Your practice sessions
               </h1>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-3">
               <p className="text-sm text-muted-foreground">
                 No sessions yet. Play your first game!
               </p>
+              <Link
+                to={viewModel.practiceHref}
+                className="inline-flex items-center gap-1 font-mono text-xs font-medium uppercase tracking-[0.14em] text-primary hover:underline"
+              >
+                Start a practice session <span aria-hidden="true">→</span>
+              </Link>
             </CardContent>
           </Card>
         )}
@@ -91,7 +72,7 @@ export function SessionsView({ viewModel }: SessionsViewProps) {
                   Your practice sessions
                 </h1>
                 <CardDescription className="max-w-prose font-medium text-foreground">
-                  Every recorded game from the putting ladder, newest first.
+                  Every recorded game from the C1 Step-Back drill, newest first.
                 </CardDescription>
                 <p
                   data-state="total-sessions"

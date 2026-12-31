@@ -1,7 +1,7 @@
 import { DEFAULT_STATS_PERIOD_DAYS } from "../components/dashboard/stats-period";
 
 // Empirically tuned against Chromium DevTools Slow 3G (2000ms RTT, 400kbps):
-// POST /api/games/putting-course/session takes ~2.4s (~4.5s including a Clerk
+// POST /api/games/c1-step-back-v1/session takes ~2.4s (~4.5s including a Clerk
 // token refresh), so 15s leaves generous headroom for degraded mobile links
 // while recovering cleanly from stalled/black-hole connections.
 export const GAME_SESSION_SAVE_TIMEOUT_MS = 15_000;
@@ -80,11 +80,15 @@ export async function fetchGameSession(gameSlug, courseId, token) {
   const params = new URLSearchParams();
 
   if (courseId) params.append("courseId", courseId);
-  const res = await fetch(`${url}/api/games/${gameSlug}/sessions?${params}`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
+  const query = params.toString();
+  const res = await fetch(
+    `${url}/api/games/${gameSlug}/sessions${query ? `?${query}` : ""}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
     },
-  });
+  );
 
   if (!res.ok) {
     throw new Error("Failed to fetch game sessions");

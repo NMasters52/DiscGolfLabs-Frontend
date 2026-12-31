@@ -2,6 +2,7 @@ import { useState } from "react";
 import { DashboardView } from "~/components/dashboard/DashboardView";
 import { DEFAULT_STATS_PERIOD_DAYS } from "~/components/dashboard/stats-period";
 import { createDashboardViewModel } from "~/components/dashboard/view-model";
+import { PUTTING_LADDER_GAME_SLUG } from "~/game/puttingLadder/rules";
 import { defaultQueryOptions } from "~/queries/query-options";
 import useCourse from "~/queries/useCourse";
 import useEnrollment from "~/queries/useEnrollment";
@@ -9,7 +10,6 @@ import { useGameSessions } from "~/queries/useGameSession";
 import { usePuttingGameStats } from "~/queries/usePuttingGameStats";
 
 const COURSE_SLUG = "putting-course";
-const GAME_SLUG = "putting-course";
 
 export default function Dashboard() {
   const [statsDays, setStatsDays] = useState(DEFAULT_STATS_PERIOD_DAYS);
@@ -18,16 +18,16 @@ export default function Dashboard() {
     courseQuery.data?._id,
     defaultQueryOptions,
   );
-  const isEnrolled = enrollmentQuery.data?.enrolled === true;
   const statsQuery = usePuttingGameStats({
     ...defaultQueryOptions,
-    enabled: isEnrolled,
     days: statsDays,
   });
+  // Fetch all sessions for this game (course + standalone) for every
+  // signed-in player so standalone rounds feed Last Session and stats.
   const sessionsQuery = useGameSessions(
-    GAME_SLUG,
-    courseQuery.data?._id,
-    { ...defaultQueryOptions, enabled: isEnrolled },
+    PUTTING_LADDER_GAME_SLUG,
+    undefined,
+    defaultQueryOptions,
   );
 
   const viewModel = createDashboardViewModel({
@@ -70,8 +70,8 @@ export default function Dashboard() {
         days: statsDays,
         onDaysChange: setStatsDays,
         period: statsQuery.data?.period,
-        loading: isEnrolled && statsQuery.isPending,
-        error: isEnrolled && statsQuery.isError
+        loading: statsQuery.isPending,
+        error: statsQuery.isError
           ? {
               retry: () => { void statsQuery.refetch(); },
               retrying: statsQuery.isFetching,

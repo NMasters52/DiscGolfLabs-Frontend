@@ -3,7 +3,7 @@ import { useAuth } from "@clerk/react-router";
 import { fetchGameSession } from "../api/games";
 import { queryKeys } from "./keys";
 
-export function useGameSessions(gameSlug, courseId, options = {}) {
+export function useGameSessions(gameSlug, courseId = undefined, options = {}) {
   const { getToken } = useAuth();
   const { enabled = true, ...queryOptions } = options;
 
@@ -14,6 +14,6 @@ export function useGameSessions(gameSlug, courseId, options = {}) {
       const token = await getToken();
       return fetchGameSession(gameSlug, courseId, token);
     },
-    enabled: !!gameSlug && !!courseId && enabled,
+    enabled: !!gameSlug && enabled,
   });
 }
