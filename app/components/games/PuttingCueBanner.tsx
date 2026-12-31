@@ -158,7 +158,7 @@ export function PuttingDistanceCueBanner({
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm font-extrabold tracking-tight">
           {isComplete
-            ? "Ladder Cleared! Saving round…"
+            ? "C1 Cleared! Saving round…"
             : isAdvance
               ? `Level up! ${transition.distance}ft → ${transition.nextDistance}ft`
               : `Almost! Run ${transition.distance}ft back`}
@@ -170,7 +170,7 @@ export function PuttingDistanceCueBanner({
           )}
         >
           {isComplete
-            ? `${transition.makes}/${transition.puttsPerRound} at ${transition.distance}ft — nice finish!`
+            ? `${transition.makes}/${transition.puttsPerRound} at ${transition.distance}ft. Nice finish!`
             : isAdvance
               ? `${transition.makes}/${transition.puttsPerRound} made · Step back 5ft`
               : `${transition.makes}/${transition.puttsPerRound} made · Need 3 to advance`}
@@ -228,7 +228,7 @@ export function PuttingVictoryScreen({
         </div>
         <div className="flex flex-col items-center gap-1">
           <h3 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-            Ladder Cleared!
+            C1 Cleared!
           </h3>
           <p className="text-3xl font-bold tabular-nums text-[#46a302] dark:text-[#58cc02] sm:text-4xl">
             {summary.made}/{summary.attempted}{" "}
@@ -307,7 +307,7 @@ export function PuttingVictoryScreen({
               ? `Next focus: ${focus.distance}ft (${focus.stat.made}/${focus.stat.attempted} · ${focusPct}%)`
               : focusPct === 100
                 ? "Clean sweep across every station!"
-                : `Strongest climb · sharpen ${focus.distance}ft (${focusPct}%)`}
+                : `Solid round · sharpen ${focus.distance}ft (${focusPct}%)`}
           </span>
         </div>
       )}

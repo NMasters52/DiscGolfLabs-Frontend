@@ -77,7 +77,7 @@ function RecentPracticeCard({
           )}
         </div>
         <CardDescription>
-          Your most recent completed Putting Ladder round
+          Your most recent completed C1 Step-Back round
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -96,7 +96,7 @@ function RecentPracticeCard({
         {!sessionsLoading && !sessionsError && !latest && (
           <div className="flex flex-col gap-3" data-state="empty">
             <p className="text-sm text-muted-foreground">
-              No sessions recorded yet. Finish your first Putting Ladder round
+              No sessions recorded yet. Finish your first C1 Step-Back round
               above to establish your baseline.
             </p>
             <Link
@@ -238,10 +238,10 @@ export function PracticeView({
             Free Practice
           </p>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            Putting Ladder
+            C1 Step-Back
           </h1>
           <CardDescription className="max-w-prose text-foreground">
-            Climb from 10ft to 35ft by making at least 3 of 5 putts at each
+            Step back from 10ft to 35ft by making at least 3 of 5 putts at each
             station. Every completed round saves straight to your stats and
             session history.
           </CardDescription>

@@ -258,7 +258,7 @@ export function PuttingLadderOverlay({
               isVictory={isVictory}
             />
             <Dialog.Description className="sr-only">
-              Putting Ladder practice session from 10 feet to 35 feet. Record
+              C1 Step-Back practice session from 10 feet to 35 feet. Record
               makes and misses, track station progress, and press Escape or Exit
               to end the session.
             </Dialog.Description>
@@ -279,7 +279,7 @@ export function PuttingLadderOverlay({
               <div className="flex min-w-0 flex-col gap-0.5">
                 <div className="flex items-center gap-2">
                   <Dialog.Title className="truncate text-base font-semibold tracking-tight text-foreground sm:text-lg">
-                    Putting Ladder
+                    C1 Step-Back
                   </Dialog.Title>
                   <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-medium text-muted-foreground">
                     {dayNumber !== undefined ? `Day ${dayNumber}` : "Free Practice"}
@@ -343,7 +343,7 @@ export function PuttingLadderOverlay({
               ) : (
               <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-between gap-5">
                 {/* 10ft -> 35ft Station Ladder */}
-                <section aria-label="Putting ladder stations">
+                <section aria-label="C1 Step-Back stations">
                   <ol
                     data-slot="station-ladder"
                     className="grid grid-cols-6 gap-1.5 sm:gap-2"

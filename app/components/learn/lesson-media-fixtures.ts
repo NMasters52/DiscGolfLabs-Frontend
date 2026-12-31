@@ -69,7 +69,7 @@ const PUTTING_COURSE_MEDIA: Record<number, RawDayMedia> = {
       {
         startSeconds: 52,
         heading: "Breaking tutorial hell",
-        text: "Watching endless clips without structured reps creates familiarity without skill. Micro-learning keeps each day focused: watch one concept, run the putting ladder, and read your make percentages right after.",
+        text: "Watching endless clips without structured reps creates familiarity without skill. Micro-learning keeps each day focused: watch one concept, run the C1 Step-Back drill, and read your make percentages right after.",
       },
       {
         startSeconds: 118,
@@ -83,13 +83,13 @@ const PUTTING_COURSE_MEDIA: Record<number, RawDayMedia> = {
       },
       {
         startSeconds: 288,
-        heading: "Rule of 2 in the putting ladder",
+        heading: "Rule of 2 in the C1 Step-Back drill",
         text: "Pick two cues for today's round, such as reaching a quiet loaded position and finishing your fingers toward the target. Log every five-putt station so you can see where distance drops off.",
       },
       {
         startSeconds: 355,
         heading: "Day 1 practice target",
-        text: "Complete at least one full putting ladder session below before marking Day 1 complete. Tomorrow we isolate spin and lever timing.",
+        text: "Complete at least one full C1 Step-Back drill session below before marking Day 1 complete. Tomorrow we isolate spin and lever timing.",
       },
     ],
   },
@@ -119,7 +119,7 @@ const PUTTING_COURSE_MEDIA: Record<number, RawDayMedia> = {
       {
         startSeconds: 340,
         heading: "Short-range reinforcement drill",
-        text: "Take the putting ladder below and lock in your 10-foot and 15-foot stations before stretching out to Circle 1 edge.",
+        text: "Take the C1 Step-Back drill below and lock in your 10-foot and 15-foot stations before stretching out to Circle 1 edge.",
       },
     ],
   },
@@ -227,7 +227,7 @@ function buildFallbackMedia(dayNumber: number): RawDayMedia {
       {
         startSeconds: 260,
         heading: "Session review checkpoint",
-        text: "Save your putting ladder round and inspect your make percentages across each distance.",
+        text: "Save your C1 Step-Back drill round and inspect your make percentages across each distance.",
       },
     ],
   };

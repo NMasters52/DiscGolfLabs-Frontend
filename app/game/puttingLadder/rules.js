@@ -1,5 +1,5 @@
 // src/game/puttingLadder/rules.ts
-export const PUTTING_LADDER_GAME_SLUG = "putting-ladder-v1";
+export const PUTTING_LADDER_GAME_SLUG = "c1-step-back-v1";
 export const STEP_FT = 5;
 export const MIN_DISTANCE = 10;
 export const MAX_DISTANCE = 35;

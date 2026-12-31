@@ -137,7 +137,7 @@ export function PuttingLadderGame({
     if (!roundTransition) return hud;
     const advanceGuidance =
       roundTransition.kind === "complete" && saveStatus === "error"
-        ? `${roundTransition.distance}ft cleared — save failed`
+        ? `${roundTransition.distance}ft cleared. Save failed.`
         : roundTransition.advanceGuidance;
     return {
       ...hud,
@@ -190,7 +190,7 @@ export function PuttingLadderGame({
     setCompletedSession(null);
     setLastFeedback(null);
     setLiveAnnouncement(
-      `Putting Ladder started at ${MIN_DISTANCE} feet. ${PUTTS_PER_ROUND} putts remaining.`,
+      `C1 Step-Back started at ${MIN_DISTANCE} feet. ${PUTTS_PER_ROUND} putts remaining.`,
     );
     isNavigatingAwayRef.current = false;
     setShowExitConfirm(false);
@@ -244,7 +244,7 @@ export function PuttingLadderGame({
 
       if (gameComplete) {
         transitionKind = "complete";
-        transitionGuidance = `${state.currentDistance}ft cleared — saving session…`;
+        transitionGuidance = `${state.currentDistance}ft cleared. Saving session…`;
         triggerHaptic([25, 30, 25, 30, 50]);
         setLastFeedback({
           kind: "complete",
@@ -256,7 +256,7 @@ export function PuttingLadderGame({
         );
       } else if (nextDistance > state.currentDistance) {
         transitionKind = "advance";
-        transitionGuidance = `Cleared ${state.currentDistance}ft — stepping back to ${nextDistance}ft`;
+        transitionGuidance = `Cleared ${state.currentDistance}ft. Stepping back to ${nextDistance}ft.`;
         triggerHaptic([20, 35, 35]);
         setLastFeedback({
           kind: "advance",
@@ -268,11 +268,11 @@ export function PuttingLadderGame({
         );
       } else {
         transitionKind = "repeat";
-        transitionGuidance = `${nextMakes}/${state.puttsPerRound} made — repeating ${state.currentDistance}ft`;
+        transitionGuidance = `${nextMakes}/${state.puttsPerRound} made. Repeating ${state.currentDistance}ft.`;
         triggerHaptic([30, 40, 30]);
         setLastFeedback({
           kind: "repeat",
-          message: `${nextMakes}/${state.puttsPerRound} at ${state.currentDistance}ft — repeat station.`,
+          message: `${nextMakes}/${state.puttsPerRound} at ${state.currentDistance}ft. Repeat station.`,
           seq,
         });
         setLiveAnnouncement(

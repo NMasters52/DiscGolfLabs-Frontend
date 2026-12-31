@@ -56,7 +56,7 @@ test("createGameSession aborts a stalled fetch and reports a timeout error", asy
 
   try {
     await expect(
-      createGameSession("putting-ladder-v1", SAMPLE_PAYLOAD, "tok-1", {
+      createGameSession("c1-step-back-v1", SAMPLE_PAYLOAD, "tok-1", {
         timeoutMs: 40,
       }),
     ).rejects.toThrow(/timed out/i);
@@ -82,7 +82,7 @@ test("createGameSession classifies a timeout while reading a stalled response bo
   try {
     let caught;
     try {
-      await createGameSession("putting-ladder-v1", SAMPLE_PAYLOAD, "tok-1", {
+      await createGameSession("c1-step-back-v1", SAMPLE_PAYLOAD, "tok-1", {
         timeoutMs: 40,
       });
     } catch (error) {
@@ -107,7 +107,7 @@ test("createGameSession reports an offline error when fetch rejects while offlin
 
   try {
     await expect(
-      createGameSession("putting-ladder-v1", SAMPLE_PAYLOAD, "tok-1", {
+      createGameSession("c1-step-back-v1", SAMPLE_PAYLOAD, "tok-1", {
         timeoutMs: 1_000,
       }),
     ).rejects.toThrow(/offline/i);
@@ -126,7 +126,7 @@ test("createGameSession reports a network error when fetch rejects while online"
 
   try {
     await expect(
-      createGameSession("putting-ladder-v1", SAMPLE_PAYLOAD, "tok-1", {
+      createGameSession("c1-step-back-v1", SAMPLE_PAYLOAD, "tok-1", {
         timeoutMs: 1_000,
       }),
     ).rejects.toThrow(/network error/i);
@@ -146,7 +146,7 @@ test("createGameSession preserves API error messages on non-OK HTTP responses", 
 
   try {
     await expect(
-      createGameSession("putting-ladder-v1", SAMPLE_PAYLOAD, "tok-1", {
+      createGameSession("c1-step-back-v1", SAMPLE_PAYLOAD, "tok-1", {
         timeoutMs: 1_000,
       }),
     ).rejects.toThrow("Database unavailable");
@@ -172,7 +172,7 @@ test("useCreateGameSession options run while offline instead of pausing", async 
   onlineManager.setOnline(false);
   try {
     const options = buildCreateGameSessionMutationOptions({
-      gameSlug: "putting-ladder-v1",
+      gameSlug: "c1-step-back-v1",
       getToken: async () => null,
       queryClient,
       saveSession: async () => {
@@ -208,7 +208,7 @@ test("useCreateGameSession invalidates session and stats queries on success", as
 
   try {
     const options = buildCreateGameSessionMutationOptions({
-      gameSlug: "putting-ladder-v1",
+      gameSlug: "c1-step-back-v1",
       getToken: async () => "valid-token",
       queryClient,
       saveSession: async (_slug, payload, token) => {
@@ -226,7 +226,7 @@ test("useCreateGameSession invalidates session and stats queries on success", as
       id: "saved-1",
     });
     expect(invalidated).toEqual([
-      queryKeys.gameSession.allBySlug("putting-ladder-v1"),
+      queryKeys.gameSession.allBySlug("c1-step-back-v1"),
       queryKeys.puttingGame.stats(),
     ]);
   } finally {
@@ -252,7 +252,7 @@ test("useCreateGameSession supports standalone payloads without courseId or dayN
 
   try {
     const options = buildCreateGameSessionMutationOptions({
-      gameSlug: "putting-ladder-v1",
+      gameSlug: "c1-step-back-v1",
       getToken: async () => "valid-token",
       queryClient,
       saveSession: async (_slug, payload, token) => {
@@ -272,7 +272,7 @@ test("useCreateGameSession supports standalone payloads without courseId or dayN
       id: "standalone-1",
     });
     expect(invalidated).toEqual([
-      queryKeys.gameSession.allBySlug("putting-ladder-v1"),
+      queryKeys.gameSession.allBySlug("c1-step-back-v1"),
       queryKeys.puttingGame.stats(),
     ]);
   } finally {

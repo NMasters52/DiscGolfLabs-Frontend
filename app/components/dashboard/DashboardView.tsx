@@ -233,10 +233,10 @@ function QuickPracticeCard() {
             Open Practice <span aria-hidden="true">→</span>
           </Link>
         </div>
-        <CardTitle className="text-xl">Putting Ladder</CardTitle>
+        <CardTitle className="text-xl">C1 Step-Back</CardTitle>
         <CardDescription>
-          Play a standalone round anytime — saves straight to your stats and
-          session history.
+          Play a standalone round anytime! The round saves straight to your
+          stats and session history.
         </CardDescription>
       </CardHeader>
       <CardContent>

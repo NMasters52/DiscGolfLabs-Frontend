@@ -72,7 +72,7 @@ export function SessionsView({ viewModel }: SessionsViewProps) {
                   Your practice sessions
                 </h1>
                 <CardDescription className="max-w-prose font-medium text-foreground">
-                  Every recorded game from the putting ladder, newest first.
+                  Every recorded game from the C1 Step-Back drill, newest first.
                 </CardDescription>
                 <p
                   data-state="total-sessions"

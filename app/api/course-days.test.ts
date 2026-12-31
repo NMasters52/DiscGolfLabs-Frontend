@@ -57,13 +57,13 @@ test("falls back to a generic title when a day's title is missing or blank", () 
 
 test("preserves trimmed gameSlug on each day and normalizes blanks to null", () => {
   const days = normalizeCourseDays([
-    { dayNumber: 1, title: "One", gameSlug: " putting-ladder-v1 " },
+    { dayNumber: 1, title: "One", gameSlug: " c1-step-back-v1 " },
     { dayNumber: 2, title: "Two", gameSlug: "   " },
     { dayNumber: 3, title: "Three" },
   ]);
 
   assert.deepEqual(
     days.map((day) => day.gameSlug),
-    ["putting-ladder-v1", null, null],
+    ["c1-step-back-v1", null, null],
   );
 });
