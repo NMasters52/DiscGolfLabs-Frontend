@@ -187,7 +187,7 @@ const MAKE_RATE_STATE_OVERALL: Record<MakeRateCardState, { makeRate: number; ses
 async function stubMakeRateState(page: Page, state: MakeRateCardState) {
   await page.route("**/api/stats?days=*", route => route.fulfill({ json: { overall: MAKE_RATE_STATE_OVERALL[state] } }));
   if (state === "firstSession") {
-    await page.route("**/api/games/putting-ladder-v1/sessions*", route => route.fulfill({ json: [] }));
+    await page.route("**/api/games/c1-step-back-v1/sessions*", route => route.fulfill({ json: [] }));
   }
 }
 

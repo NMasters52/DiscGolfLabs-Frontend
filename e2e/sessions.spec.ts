@@ -50,7 +50,7 @@ const SESSIONS_FIXTURE = [
 ];
 
 function mockSessions(page: Page, sessions: typeof SESSIONS_FIXTURE) {
-  return page.route("**/api/games/putting-ladder-v1/sessions*", (route) =>
+  return page.route("**/api/games/c1-step-back-v1/sessions*", (route) =>
     route.fulfill({ json: sessions }),
   );
 }
@@ -60,7 +60,7 @@ test.describe("sessions page", () => {
     page,
   }) => {
     let failing = true;
-    await page.route("**/api/games/putting-ladder-v1/sessions*", (route) =>
+    await page.route("**/api/games/c1-step-back-v1/sessions*", (route) =>
       failing
         ? route.fulfill({
             status: 503,

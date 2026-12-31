@@ -26,14 +26,14 @@ test.describe("standalone practice", () => {
 
     const initialSessionsResponse = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/games/putting-ladder-v1/sessions") &&
+        response.url().endsWith("/api/games/c1-step-back-v1/sessions") &&
         response.ok(),
     );
     await openWithTheme(page, PRACTICE_PATH, "light");
     const before = await (await initialSessionsResponse).json();
 
     await expect(
-      page.getByRole("heading", { name: "Putting Ladder" }),
+      page.getByRole("heading", { name: "C1 Step-Back" }),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Practice" }).first(),
@@ -49,7 +49,7 @@ test.describe("standalone practice", () => {
     const savePromise = page.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
-        response.url().endsWith("/games/putting-ladder-v1/session"),
+        response.url().endsWith("/games/c1-step-back-v1/session"),
       { timeout: 60_000 },
     );
 
@@ -59,6 +59,8 @@ test.describe("standalone practice", () => {
 
     const saveResponse = await savePromise;
     expect(saveResponse.status()).toBe(201);
+    const { id: savedId } = await saveResponse.json();
+    expect(savedId).toBeTruthy();
     const sentPayload = saveResponse.request().postDataJSON();
     expect(sentPayload.courseId).toBeUndefined();
     expect(sentPayload.dayNumber).toBeUndefined();
@@ -77,21 +79,29 @@ test.describe("standalone practice", () => {
     await expect(latestCard).toContainText("Free Practice");
     await expect(latestCard.getByText(/Overall:.*30\/30/)).toBeVisible();
 
-    // Sessions history includes the standalone round mixed in at the top.
+    // Sessions history includes the exact newly saved standalone round mixed in.
+    const sessionsAfterNav = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/games/c1-step-back-v1/sessions") &&
+        response.ok(),
+    );
     await latestCard.getByRole("link", { name: /View all sessions/i }).click();
     await expect(page).toHaveURL(SESSIONS_PATH);
+    const after: Array<{ id: string; courseId: string | null; dayNumber: number | null }> =
+      await (await sessionsAfterNav).json();
+    const persisted = after.find((session) => session.id === savedId);
+    expect(persisted).toBeDefined();
+    expect(persisted?.courseId).toBeNull();
+    expect(persisted?.dayNumber).toBeNull();
+    expect(after.length).toBeGreaterThanOrEqual(before.length + 1);
+
     const sessionList = page.getByRole("list", { name: "Session history" });
-    await expect(sessionList.getByRole("listitem")).toHaveCount(
-      before.length + 1,
-    );
+    await expect(sessionList.getByRole("listitem")).toHaveCount(after.length);
     await expect(
-      sessionList
-        .getByRole("listitem")
-        .first()
-        .getByRole("heading", { name: "Free Practice" }),
+      sessionList.getByRole("heading", { name: "Free Practice" }).first(),
     ).toBeVisible();
     await expect(
-      sessionList.getByRole("listitem").first().getByText(/Overall:.*30\/30/),
+      sessionList.getByText(/Overall:.*30\/30/).first(),
     ).toBeVisible();
 
     // Dashboard mixes the standalone round into Last Session and Make Rate.
