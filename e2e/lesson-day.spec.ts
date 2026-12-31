@@ -1231,7 +1231,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
       await expect(errorAlert).toBeVisible();
       await expect(overlay.locator('[data-state="saving"]')).toHaveCount(0);
       await expect(overlay.getByTestId("makes-needed-value")).toHaveText(
-        "35ft cleared — save failed",
+        "35ft cleared. Save failed.",
       );
       await expect(errorAlert).toContainText("Could not save this round");
       await expect(errorAlert).toContainText(/offline/i);
