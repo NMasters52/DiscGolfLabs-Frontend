@@ -100,10 +100,11 @@ function RecentPracticeCard({
               above to establish your baseline.
             </p>
             <Link
-              to="/app/sessions"
+              to="/app/my-stats"
+              data-state="view-my-stats"
               className="inline-flex w-fit items-center gap-1 font-mono text-xs font-medium uppercase tracking-[0.14em] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              View all sessions <span aria-hidden="true">→</span>
+              View my stats <span aria-hidden="true">→</span>
             </Link>
           </div>
         )}
@@ -208,11 +209,11 @@ function RecentPracticeCard({
             )}
 
             <Link
-              to="/app/sessions"
-              data-state="view-all-sessions"
+              to="/app/my-stats"
+              data-state="view-my-stats"
               className="inline-flex w-fit items-center gap-1 font-mono text-xs font-medium uppercase tracking-[0.14em] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              View all sessions <span aria-hidden="true">→</span>
+              View my stats <span aria-hidden="true">→</span>
             </Link>
           </div>
         )}

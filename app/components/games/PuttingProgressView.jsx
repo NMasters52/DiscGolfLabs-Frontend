@@ -10,14 +10,14 @@ import {
 } from "./putting-progress-summary";
 
 /**
- * Destination for the lesson page's full session-history link.
+ * Destination for the lesson page's My Stats link.
  */
-export const SESSIONS_HREF = "/app/sessions";
+export const MY_STATS_HREF = "/app/my-stats";
 
 /**
  * Compact progress summary for the lesson day page: the latest recorded
  * session (per-station distance strip + coaching focus bar) and a link to
- * full history on the Sessions page. Pinned text contract kept here:
+ * full history on the My Stats page. Pinned text contract kept here:
  * "Overall: made/attempted(pct)%" renders in one element so spec regexes
  * like /Overall:.*N\/N/ keep matching.
  */
@@ -54,11 +54,11 @@ export function PuttingProgressView({ gameSlug, courseId, dayNumber }) {
           session to log your baseline.
         </p>
         <Link
-          to={SESSIONS_HREF}
-          data-state="view-all-sessions"
+          to={MY_STATS_HREF}
+          data-state="view-my-stats"
           className="inline-flex w-fit items-center gap-1 font-mono text-xs font-medium uppercase tracking-[0.14em] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          View all sessions <span aria-hidden="true">→</span>
+          View my stats <span aria-hidden="true">→</span>
         </Link>
       </div>
     );
@@ -181,11 +181,11 @@ export function PuttingProgressView({ gameSlug, courseId, dayNumber }) {
       )}
 
       <Link
-        to={SESSIONS_HREF}
-        data-state="view-all-sessions"
+        to={MY_STATS_HREF}
+        data-state="view-my-stats"
         className="inline-flex w-fit items-center gap-1 font-mono text-xs font-medium uppercase tracking-[0.14em] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        View all sessions <span aria-hidden="true">→</span>
+        View my stats <span aria-hidden="true">→</span>
       </Link>
     </div>
   );

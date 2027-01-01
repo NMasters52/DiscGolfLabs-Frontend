@@ -22,7 +22,7 @@ export const TITLE_PATHS = [
   "/app/practice",
   "/app/courses",
   "/app/courses/putting-course",
-  "/app/sessions",
+  "/app/my-stats",
   "/app/settings",
   "/app/settings/security",
 ] as const;
@@ -166,7 +166,7 @@ export async function expectLearnEntryDestination(page: Page): Promise<void> {
 
 /**
  * Fixed keyboard stops through Sign Out: logo, Dashboard, Practice, Courses,
- * Sessions, Account & Settings, three theme buttons, and Sign Out. Enrolled
+ * My Stats, Account & Settings, three theme buttons, and Sign Out. Enrolled
  * accounts add one stop for each unlocked course day. Locked rows are inert
  * spans.
  */

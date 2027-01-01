@@ -1,6 +1,6 @@
 # Pages & Routes
 
-> Status: **reference**  ·  Part of: `docs/README.md`  ·  Last verified: 2026-09-25
+> Status: **reference**  ·  Part of: `docs/README.md`  ·  Last verified: 2026-12-31
 
 ## Why
 
@@ -162,6 +162,30 @@ All four run through the shared `defaultQueryOptions` preset (`app/queries/query
 - `firstSession` — enrolled, no sessions yet
 - `inProgress` — course underway
 - `completed` — all days done
+
+---
+
+### `/app/my-stats`
+
+**File:** `routes/app/my-stats.tsx`
+
+Player performance dashboard and full practice-session history, promoted into both the desktop sidebar and the 5-tab mobile bottom bar (`Dashboard`, `Practice`, `Courses`, `My Stats`, `More`). Linked from lesson-day progress cards and `/app/practice` via "View my stats".
+
+**Data:**
+
+- `useGameSessions(PUTTING_LADDER_GAME_SLUG, undefined, defaultQueryOptions)` — fetches all completed C1 Step-Back sessions (both course-day and standalone rounds) from `GET /api/games/c1-step-back-v1/sessions`. Does not call `GET /api/stats`.
+
+**States** (from `createMyStatsViewModel` in `app/components/my-stats/view-model.ts`):
+
+- `loading` — sessions query pending (`MyStatsLoading` skeleton)
+- `loadError` — sessions query errored (`MyStatsLoadError` alert card with in-place Retry)
+- `empty` — no sessions recorded yet (`MyStatsEmptyState` with CTA to `/app/practice`)
+- `ready` — five dashboard sections:
+  1. `StatsOverviewGrid` — 2x2 mobile / 4-column desktop Bento Grid (total putts, weighted lifetime accuracy, total sessions, local-calendar streak)
+  2. `LatestSessionCard` — most recent session summary
+  3. `AccuracyByDistanceCard` — weighted lifetime make rate per practiced distance
+  4. `AccuracyOverTimeCard` — single-distance filter and SVG line chart with session point inspection and `< 2` sessions fallback
+  5. `SessionHistorySection` — newest-first expandable accordion list (`aria-label="Session history"`) with per-distance breakdown bars
 
 ---
 

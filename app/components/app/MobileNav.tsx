@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import {
+  BarChart3,
   BookOpen,
   LayoutDashboard,
   Menu,
@@ -33,22 +34,22 @@ function MobileTab({
       to={to}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors",
+        "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[11px] font-medium leading-tight whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         active
           ? "text-primary"
           : "text-muted-foreground hover:text-foreground",
       )}
     >
-      <Icon className="size-5" aria-hidden="true" />
+      <Icon className="size-5 shrink-0" aria-hidden="true" />
       <span>{label}</span>
     </Link>
   );
 }
 
 /**
- * The phone (<768px) navigation surface: a fixed Dashboard, Courses,
- * More bottom bar plus the More sheet. Hidden at desktop widths, where the
- * sidebar is the only navigation chrome.
+ * The phone (<768px) navigation surface: a fixed Dashboard, Practice,
+ * Courses, My Stats, More bottom bar plus the More sheet. Hidden at desktop
+ * widths, where the sidebar is the only navigation chrome.
  *
  * The sheet's open state lives in a `?more` search parameter instead of
  * component state: opening pushes a history entry, so the browser/device
@@ -102,7 +103,7 @@ export function MobileNav() {
       <nav
         data-slot="mobile-nav"
         aria-label="Primary"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 touch-manipulation border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 touch-manipulation border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <MobileTab
           to="/app/dashboard"
@@ -122,6 +123,12 @@ export function MobileNav() {
           label="Courses"
           active={activeTab === "course"}
         />
+        <MobileTab
+          to="/app/my-stats"
+          icon={BarChart3}
+          label="My Stats"
+          active={activeTab === "my-stats"}
+        />
         <button
           type="button"
           ref={moreButtonRef}
@@ -131,13 +138,13 @@ export function MobileNav() {
           aria-current={activeTab === "more" ? "page" : undefined}
           data-active={moreActive}
           className={cn(
-            "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 text-xs font-medium transition-colors",
+            "flex min-h-14 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 px-0.5 text-[11px] font-medium leading-tight whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             moreActive
               ? "text-primary"
               : "text-muted-foreground hover:text-foreground",
           )}
         >
-          <Menu className="size-5" aria-hidden="true" />
+          <Menu className="size-5 shrink-0" aria-hidden="true" />
           <span>More</span>
         </button>
       </nav>

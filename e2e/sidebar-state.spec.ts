@@ -30,7 +30,7 @@ for (const path of ["/app/settings", "/app/settings/security"] as const) {
       // The current primary links and Sign Out control, in order.
       await expect(
         menuButtons,
-      ).toHaveText([/Dashboard/, /Practice/, /Course/, /Sessions/, /Sign Out/], {
+      ).toHaveText([/Dashboard/, /Practice/, /Course/, /My Stats/, /Sign Out/], {
         useInnerText: true,
       });
 

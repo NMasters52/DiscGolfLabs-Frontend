@@ -60,11 +60,12 @@ async function scrollToBottom(page: Parameters<typeof bottomBar>[0]) {
   await expectBarAtViewportBottom(page);
 }
 
-/** The four bottom-bar targets. */
+/** The five bottom-bar targets. */
 const TABS = [
   { role: "link", name: "Dashboard" },
   { role: "link", name: "Practice" },
   { role: "link", name: "Courses" },
+  { role: "link", name: "My Stats" },
   { role: "button", name: "More" },
 ] as const;
 
@@ -122,13 +123,13 @@ test.describe("mobile layout", () => {
       await expect(mobileHeader(page).locator("svg")).toBeVisible();
       await expect(mobileHeader(page)).toContainText("Dashboard");
 
-      // Exactly Dashboard, Course, More.
+      // Exactly Dashboard, Practice, Courses, My Stats, More.
       const targets = bottomBar(page).locator("a, button");
       await expect(targets).toHaveCount(TABS.length);
 
-      // Every item keeps icon + visible label, in a >=48px tall target, and
-      // the bar sits flush with the bottom of the viewport (safe-area pad
-      // included — on this desktop run the inset is 0, still flush).
+      // Every item keeps icon + visible label, in a >=48px tall target without
+      // clipping or overflowing horizontally, and the bar sits flush with the
+      // bottom of the viewport.
       for (const { name } of TABS) {
         const item = tab(page, name);
         await expect(item).toBeVisible();
@@ -139,7 +140,14 @@ test.describe("mobile layout", () => {
           box!.height,
           `${name} target must be at least 48px tall`,
         ).toBeGreaterThanOrEqual(48);
+        const labelFits = await item.evaluate(
+          (el) => el.scrollWidth <= el.clientWidth + 1,
+        );
+        expect(labelFits, `${name} label must not overflow its tab`).toBe(true);
       }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(viewport.width);
       const barBox = await bottomBar(page).boundingBox();
       expect(
         Math.round(barBox!.y + barBox!.height),
@@ -415,6 +423,20 @@ test.describe("mobile active states", () => {
     await expect(tab(page, "Dashboard")).not.toHaveAttribute("aria-current");
   });
 
+  test("My Stats tab owns /app/my-stats", async ({ page }) => {
+    await openMobileWithTheme(page, "/app/my-stats", "light", INTERACTION_VIEWPORT);
+
+    await expect(mobileHeader(page)).toContainText("My Stats");
+    await expect(tab(page, "My Stats")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(tab(page, "Dashboard")).not.toHaveAttribute("aria-current");
+    await expect(tab(page, "Practice")).not.toHaveAttribute("aria-current");
+    await expect(tab(page, "Courses")).not.toHaveAttribute("aria-current");
+    await expect(tab(page, "More")).toHaveAttribute("data-active", "false");
+  });
+
   test("More owns Settings and while its sheet is open", async ({ page }) => {
     await openMobileWithTheme(page, "/app/settings", "light", INTERACTION_VIEWPORT);
 
@@ -466,6 +488,9 @@ test.describe("More sheet", () => {
     await expect(
       moreSheet(page).getByRole("link", { name: "Account & Settings" }),
     ).toBeVisible();
+    await expect(
+      moreSheet(page).locator('[data-slot="more-sessions"]'),
+    ).toHaveCount(0);
     await expect(
       moreSheet(page).getByRole("button", { name: "Sign Out" }),
     ).toBeVisible();

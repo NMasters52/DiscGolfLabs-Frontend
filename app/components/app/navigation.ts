@@ -13,7 +13,7 @@ export const APP_DESTINATIONS = [
   { path: "/app/dashboard", title: "Dashboard" },
   { path: "/app/practice", title: "Practice" },
   { path: "/app/courses", title: "Courses" },
-  { path: "/app/sessions", title: "Sessions" },
+  { path: "/app/my-stats", title: "My Stats" },
   { path: "/app/settings", title: "Settings" },
 ] as const satisfies readonly AppDestination[];
 
@@ -30,7 +30,7 @@ export function resolveDestination(
     );
 }
 
-export type MobileTab = "dashboard" | "practice" | "course" | "more";
+export type MobileTab = "dashboard" | "practice" | "course" | "my-stats" | "more";
 
 /**
  * Which bottom-bar tab owns a pathname, resolved from the same destinations
@@ -50,9 +50,8 @@ export function resolveMobileTab(pathname: string): MobileTab | undefined {
       return "practice";
     case "/app/courses":
       return "course";
-    case "/app/sessions":
-      // Sessions lives in the More sheet on mobile, like Settings.
-      return "more";
+    case "/app/my-stats":
+      return "my-stats";
     case "/app/settings":
       return "more";
     default:
