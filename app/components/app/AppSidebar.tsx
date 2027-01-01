@@ -1,9 +1,9 @@
 import {
+  BarChart3,
   BookOpen,
   Check,
   ChevronRight,
   CircleDashed,
-  History,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -66,10 +66,10 @@ const PRIMARY_NAVIGATION: readonly {
     icon: BookOpen,
   },
   {
-    label: "Sessions",
-    to: "/app/sessions",
-    destinationPath: "/app/sessions",
-    icon: History,
+    label: "My Stats",
+    to: "/app/my-stats",
+    destinationPath: "/app/my-stats",
+    icon: BarChart3,
   },
 ];
 
