@@ -81,7 +81,7 @@ test("paid user records a putting session that persists in progress and dashboar
   const initialAllSessions = page.waitForResponse(
     response => response.url().endsWith("/api/games/c1-step-back-v1/sessions") && response.ok(),
   );
-  await openWithTheme(page, "/app/sessions", "light");
+  await openWithTheme(page, "/app/my-stats", "light");
   const before = await (await initialAllSessions).json();
 
   await page.goto("/app/courses/putting-course/learn/day/1");
@@ -112,8 +112,8 @@ test("paid user records a putting session that persists in progress and dashboar
   const sessionsAfterNav = page.waitForResponse(
     response => response.url().endsWith("/api/games/c1-step-back-v1/sessions") && response.ok(),
   );
-  await page.getByRole("link", { name: /View all sessions/i }).click();
-  await expect(page).toHaveURL(/\/app\/sessions/);
+  await page.getByRole("link", { name: /View my stats/i }).click();
+  await expect(page).toHaveURL(/\/app\/my-stats/);
   const afterNav: Array<{ id: string }> = await (await sessionsAfterNav).json();
   expect(afterNav.some(session => session.id === id)).toBe(true);
   expect(afterNav.length).toBeGreaterThanOrEqual(before.length + 1);
@@ -135,7 +135,7 @@ test("paid user records a putting session that persists in progress and dashboar
   await expect(page.getByText("30/30", { exact: true })).toBeVisible();
   await page.goto("/app/courses/putting-course/learn/day/1");
   await expect(page.getByText(/Overall:.*30\/30/).last()).toBeVisible();
-  await expect(page.getByRole("link", { name: /View all sessions/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: /View my stats/i })).toBeVisible();
 });
 
 // Regression found during Feature 61 exploration: per-distance progress
@@ -152,12 +152,12 @@ test("putting progress fits a 320px phone after sessions exist", async ({ page }
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/app/courses/putting-course/learn/day/1");
   await expect(page.getByRole("heading", { name: "Progress Report" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /View all sessions/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: /View my stats/i })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   // The sessions page carries the same invariant: per-distance progress
   // rows must not push the document wider than the phone viewport.
-  await page.getByRole("link", { name: /View all sessions/i }).click();
-  await expect(page).toHaveURL(/\/app\/sessions/);
+  await page.getByRole("link", { name: /View my stats/i }).click();
+  await expect(page).toHaveURL(/\/app\/my-stats/);
   await expect(page.getByRole("list", { name: "Session history" }).getByRole("listitem")).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

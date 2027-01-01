@@ -15,7 +15,7 @@ import {
 } from "./helpers";
 
 const PRACTICE_PATH = "/app/practice";
-const SESSIONS_PATH = "/app/sessions";
+const MY_STATS_PATH = "/app/my-stats";
 const DASHBOARD_PATH = "/app/dashboard";
 
 test.describe("standalone practice", () => {
@@ -85,8 +85,8 @@ test.describe("standalone practice", () => {
         response.url().endsWith("/api/games/c1-step-back-v1/sessions") &&
         response.ok(),
     );
-    await latestCard.getByRole("link", { name: /View all sessions/i }).click();
-    await expect(page).toHaveURL(SESSIONS_PATH);
+    await latestCard.getByRole("link", { name: /View my stats/i }).click();
+    await expect(page).toHaveURL(MY_STATS_PATH);
     const after: Array<{ id: string; courseId: string | null; dayNumber: number | null }> =
       await (await sessionsAfterNav).json();
     const persisted = after.find((session) => session.id === savedId);

@@ -236,8 +236,8 @@ test.describe("lesson day composition", () => {
     await expect(nextFocus).toContainText("5/5 last round");
     await expect(page.locator('[data-slot="prototype-switcher"]')).toHaveCount(0);
     await expect(
-      page.getByRole("link", { name: /View all sessions/i }),
-    ).toHaveAttribute("href", "/app/sessions");
+      page.getByRole("link", { name: /View my stats/i }),
+    ).toHaveAttribute("href", "/app/my-stats");
 
     // The full session history (and its counter) moved off this page.
     await expect(page.getByText(/Total Sessions/)).toHaveCount(0);
@@ -673,7 +673,7 @@ test.describe("compact viewports (intercepted fixture)", () => {
       await expect(page.getByText("Last Session")).toBeVisible();
       await expect(page.getByText(/Overall:.*30\/30/)).toBeVisible();
       await expect(
-        page.getByRole("link", { name: /View all sessions/i }),
+        page.getByRole("link", { name: /View my stats/i }),
       ).toBeVisible();
 
       expect(
@@ -1475,12 +1475,12 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     await expect(overlay).toBeVisible();
     await expect(overlay.getByTestId("putts-remaining-value")).toHaveText("4");
 
-    // Clicking Sessions mid-round prompts again; confirming discards and navigates there.
-    await sidebarNav.locator('[data-sidebar="menu-button"]', { hasText: "Sessions" }).click();
+    // Clicking My Stats mid-round prompts again; confirming discards and navigates there.
+    await sidebarNav.locator('[data-sidebar="menu-button"]', { hasText: "My Stats" }).click();
     await expect(confirm).toBeVisible();
     await expect(confirm).toHaveAttribute("data-confirm-mode", "navigate");
     await confirm.getByRole("button", { name: "Leave & discard", exact: true }).click();
-    await expect(page).toHaveURL(/\/app\/sessions$/);
+    await expect(page).toHaveURL(/\/app\/my-stats$/);
     await expect(overlay).toBeHidden();
     expect(writes).toHaveLength(0);
   });
@@ -1536,7 +1536,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     await saveRequested;
     await expect(overlay.locator('[data-state="saving"]')).toBeVisible();
 
-    await sidebarNav.locator('[data-sidebar="menu-button"]', { hasText: "Sessions" }).click();
+    await sidebarNav.locator('[data-sidebar="menu-button"]', { hasText: "My Stats" }).click();
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText("Saving your round");
     await expect(confirm).toContainText(/finishes in the background/i);
@@ -1544,7 +1544,7 @@ test.describe("lesson-scoped scorecard, indicators, and saved feedback", () => {
     await expect(confirm.getByRole("button", { name: "Leave & discard", exact: true })).toHaveCount(0);
 
     await confirm.getByRole("button", { name: "Leave page", exact: true }).click();
-    await expect(page).toHaveURL(/\/app\/sessions$/);
+    await expect(page).toHaveURL(/\/app\/my-stats$/);
     await expect(overlay).toBeHidden();
 
     // Release the in-flight save after navigation; hook-level onSuccess invalidates
